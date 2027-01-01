@@ -3,6 +3,9 @@
    for numbers, for lines that show how far you are, and round the edge of the thing you are pointing at. Every page has the same
    light. Panels are thin glass. What moves is moved with transform and opacity only (site.js). */
 
+/* drawn from the logo Fronté for the page of Frontier (build/typeface.py): a strong cut for the names, a light one for sentences */
+@font-face { font-family: Fronte; src: url("/assets/fronte.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Fronte Text"; src: url("/assets/fronte-text.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: Figtree; src: url("/assets/figtree.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
 
 :root {
@@ -662,23 +665,32 @@ html:not(.js) .back { height: auto; margin-top: 18px; }
 /* a page that only shows (Frontier): the logo on black, then one product after the other, no list of contents */
 .show { --wide: 1360px; padding: 0 var(--side); }
 .show > * { max-width: var(--wide); margin-inline: auto; }
+.show > :not(.ends) { font-family: "Fronte Text", var(--font); letter-spacing: 0.005em; }
 .show-top.head { display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); justify-items: center; align-items: center; gap: 0; min-height: 100svh; margin-top: 0; padding: calc(var(--bar) + 34px) 0 44px; }
 .show-top .crumb { justify-self: stretch; }
 .show-logo { width: min(620px, 78%); height: auto; overflow: visible; stroke: none; animation: show-in 1400ms var(--out) both; }
 .show-logo .wave { fill: none; stroke: #f58d61; vector-effect: non-scaling-stroke; stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; animation: wave 7s cubic-bezier(0.16, 0.7, 0.3, 1) calc(var(--n) * 480ms + 900ms) infinite; }
 @keyframes wave { 0% { opacity: 0; transform: scale(1); } 4% { opacity: 0.55; } 55%, 100% { opacity: 0; transform: scale(9); } }
 @keyframes show-in { from { opacity: 0; transform: translateY(14px); } }
-.show-line { align-self: end; margin-bottom: 9vh; font-size: clamp(18px, 1.700vw, 24px); letter-spacing: -0.015em; color: #c9cad1; text-align: center; animation: show-in 1400ms var(--out) 160ms both; }
-.show-facts { justify-self: stretch; display: grid; grid-template-columns: 1.500fr 1fr 1fr 1fr; gap: 18px 40px; padding: 20px 130px 0 0; border-top: 1px solid rgb(255 255 255 / 0.16); font-size: 15px; line-height: 1.5; animation: show-in 1400ms var(--out) 320ms both; }
+.show-line { align-self: end; margin-bottom: 9vh; font-size: clamp(16px, 1.560vw, 22px); letter-spacing: 0.02em; color: #c9cad1; text-align: center; animation: show-in 1400ms var(--out) 160ms both; }
+.show-facts { justify-self: stretch; display: grid; grid-template-columns: 1.500fr 1fr 1fr 1fr; gap: 18px 40px; padding: 20px 130px 0 0; border-top: 1px solid rgb(255 255 255 / 0.16); font-size: 14px; line-height: 1.6; animation: show-in 1400ms var(--out) 320ms both; }
 .show-facts dt { color: var(--soft); } .show-facts dd { margin-top: 3px; text-wrap: pretty; }
 .show-one { padding-top: clamp(96px, 13vw, 190px); }
 .show-h { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 40px; align-items: end; margin-bottom: 38px; }
-.show-h h2 { font-size: clamp(44px, 6.600vw, 96px); font-weight: 500; line-height: 0.98; letter-spacing: -0.05em; }
-.show-h p { font-size: clamp(17px, 1.500vw, 21px); line-height: 1.45; letter-spacing: -0.012em; color: #dcdde2; text-wrap: pretty; }
-.show-h ul { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 14px; font-size: 15px; color: var(--soft); }
+.show-h h2 { font: 400 clamp(38px, 5.500vw, 80px)/1.06 Fronte, var(--font); letter-spacing: -0.012em; }
+.show-h p { font-size: clamp(16px, 1.320vw, 19px); line-height: 1.6; color: #dcdde2; text-wrap: pretty; }
+.show-h ul { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 16px; font-size: 14px; color: var(--soft); }
 .show-go { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding-bottom: 3px; border-bottom: 1px solid rgb(255 255 255 / 0.32); font-size: 16px; transition: border-color 200ms, gap 320ms var(--out); } .show-go:hover { gap: 14px; border-color: #fff; } .show-go svg { width: 16px; height: 16px; }
 .show-row { display: grid; gap: 12px; } .show-row + .show-row { margin-top: 12px; }
 .show-pic { overflow: clip; background: #0b0b0d; } .show-pic > :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
+/* a picture in layers, one behind the other. --z: how near, in hundredths of its width (--u); every layer is made smaller by as much as it comes nearer, so at rest it is exactly the flat picture */
+.deep { position: relative; overflow: visible; background: none; } .deep img { display: block; width: 100%; height: auto; }
+.deep-in { position: absolute; inset: 0; visibility: hidden; perspective: calc(var(--u) * 130); pointer-events: none; }
+.deep-set { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.deep-l { position: absolute; transform: translateZ(calc(var(--z) * var(--u))) scale(calc(1 - var(--z) / 130)); transition: transform 1900ms var(--out); }
+.deep.wait .deep-l { transform: translateZ(calc(var(--z) * var(--u) * 3)) scale(calc(1 - var(--z) / 130)); }
+.deep-l > img { position: absolute; left: 0; top: 0; height: 100%; } .deep-left { opacity: var(--l, 0); } .deep-right { opacity: var(--r, 0); }
+.deep.on .deep-in { visibility: visible; } .deep.on > picture { visibility: hidden; }
 .show-row.n1 .show-pic > img { transition: transform 1600ms var(--out); } .show-row.n1 .show-pic.wait > img { transform: scale(1.04); }
 .show .ends { margin-top: clamp(96px, 12vw, 170px); }
 .only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -964,7 +976,7 @@ html.boxed { overflow: hidden; }
   .body { display: block; margin-top: 30px; }
   /* the contents become a bar that stays on top and opens */
   .p-project .bar.gone, .p-about .bar.gone { transform: translateY(-102%); }
-  .show-facts { grid-template-columns: 1fr 1fr; padding-right: 0; } .show-h { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 26px; } .show-top.head { padding-bottom: 30px; }
+  .show-facts { grid-template-columns: 1fr 1fr; padding-right: 0; } .show-facts > :first-child { grid-column: 1 / -1; } .show { overflow-x: clip; } .deep > picture { display: block; margin: -4% -13% -2%; } .show-h { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 26px; } .show-top.head { padding-bottom: 30px; }
   .toc { top: calc(var(--bar) + 8px); z-index: 12; margin: 0 -6px 34px; transition: transform 420ms var(--out); }
   .bar-gone .toc { transform: translateY(calc(-1 * var(--bar))); }
   .toc-now { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 16px; border-radius: 23px; overflow: clip; background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); box-shadow: inset 0 1px 0 var(--glass-top), 0 0 0 1px var(--hair), 0 14px 30px -20px rgb(62 46 30 / 0.42); font-size: 15.500px; font-weight: 500; }

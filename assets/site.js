@@ -392,6 +392,42 @@
     sides(); paint(); opened(wake); asked();
   }
 
+  /* ------------------------------------------------------------------------------------- a picture in layers (Frontier)
+     It turns towards the pointer as the badge does: what is near moves more than what is far, and the light travels along the edges.
+     With a mouse only. Everyone else keeps the flat picture, and so does everyone until all layers are there. */
+  if (mouse && !calm && !thrifty && 'IntersectionObserver' in window) $$('.deep').forEach((fig) => {
+    const set = $('.deep-set', fig), tx = { x: 0, v: 0, to: 0 }, ty = { x: 0, v: 0, to: 0 };
+    let frame = 0, last = 0, seen = false, on = false, at = null, cx = 0, cy = 0;
+    const spring = (s, h) => { s.v += ((s.to - s.x) * 46 - s.v * 12) * h; s.x += s.v * h; };
+    const paint = () => {
+      set.style.transform = `rotateX(${tx.x.toFixed(3)}deg) rotateY(${ty.x.toFixed(3)}deg)`;
+      set.style.setProperty('--l', clamp(-ty.x / 5).toFixed(3)); set.style.setProperty('--r', clamp(ty.x / 5).toFixed(3));
+    };
+    const step = (now) => {
+      frame = 0;
+      let dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      last = now;
+      for (; dt > 0; dt -= 1 / 240) { const h = Math.min(dt, 1 / 240); spring(tx, h); spring(ty, h); }
+      const still = [tx, ty].every((s) => Math.abs(s.to - s.x) < 0.004 && Math.abs(s.v) < 0.012);
+      if (still) { tx.x = tx.to; ty.x = ty.to; tx.v = ty.v = 0; }
+      paint();
+      if (!still) wake();
+    };
+    const wake = () => { if (frame || !on || !seen || doc.hidden) return; if (performance.now() - last > 120) last = performance.now() - 16; frame = requestAnimationFrame(step); };
+    const aim = () => { ty.to = at ? clamp((at.x - cx) / innerWidth, -0.5, 0.5) * 12 : 0; tx.to = at ? clamp((at.y - cy + scrollY) / innerHeight, -0.5, 0.5) * -7 : 0; wake(); };
+    sized.push((y) => { const b = fig.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + y + b.height / 2; fig.style.setProperty('--u', `${(fig.clientWidth / 100).toFixed(3)}px`); });
+    addEventListener('pointermove', (e) => { at = { x: e.clientX, y: e.clientY }; if (seen) aim(); }, { passive: true });
+    root.addEventListener('pointerleave', () => { at = null; aim(); });
+    tied.push(() => { if (seen && at) aim(); });
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) aim(); }, { rootMargin: '5% 0px' }).observe(fig);
+    const near = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      near.disconnect();
+      opened(() => { const all = $$('img', set); all.forEach((i) => { i.srcset = i.dataset.srcset; }); Promise.all(all.map((i) => i.decode())).then(() => { measure(); on = true; fig.classList.add('on'); aim(); }, () => {}); });
+    }, { rootMargin: '90% 0px' });
+    near.observe(fig);
+  });
+
   /* ------------------------------------------------------------------------------------- films: silent loops, YouTube */
   const loops = $$('video.lv');
   if (loops.length) {
