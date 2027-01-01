@@ -431,7 +431,9 @@
 
   /* ------------------------------------------------------------------------------------------------- enlarged pictures
      A click lifts the picture out of the page. A second click goes closer; drag or scroll to look around. On a phone held upright a
-     wide picture lies on its side and fills the screen: turn the phone to read it. */
+     wide picture lies on its side and fills the screen: turn the phone to read it. A sheet with its parts below one another (data-tall)
+     opens close, right where the finger was. Boards open as drawings (SVG), sharp at any size; by hand as large pictures, which scroll
+     more smoothly. */
   const enlarge = () => {
     const pics = $$('img[data-full], .board-in[data-zoom]');
     if (!pics.length) return;
@@ -446,11 +448,13 @@
     const rest = $$('body > :not(.box):not(script)');
     const OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
     let cur = -1, w = 0, h = 0, big = false, from = null, drag = null, tilt = false;
-    const wide = (p) => +p.getAttribute('width') || 2 * (+p.style.getPropertyValue('--bw') + 40), high = (p) => +p.getAttribute('height') || 2 * (+p.style.getPropertyValue('--bh') + 40);          // a drawing is sharp at any size
+    const tall = (p) => p.dataset.tall && matchMedia('(max-width: 600px)').matches ? p.dataset.tallSize.split(' ').map((v) => 2 * v) : null;
+    const wide = (p) => (tall(p) || [])[0] || (p.dataset.hand ? 2628 : 0) || +p.getAttribute('width') || 2 * (+p.style.getPropertyValue('--bw') + 40);          // a drawing is sharp at any size
+    const high = (p) => (tall(p) || [])[1] || (p.dataset.hand ? 2628 * p.getAttribute('height') / p.getAttribute('width') : 0) || +p.getAttribute('height') || 2 * (+p.style.getPropertyValue('--bh') + 40);
     const fit = (p) => {
       const pw = wide(p), ph = high(p), small = innerWidth < 861, m = small ? 12 : 44;
-      tilt = small && innerHeight > innerWidth && pw > ph * 1.25; box.classList.toggle('tilt', tilt);
-      const k = tilt ? Math.min((innerHeight - 84) / pw, (innerWidth - 2 * m) / ph) : Math.min((innerWidth - 2 * m) / pw, (innerHeight - (small ? 150 : 148)) / ph);
+      tilt = small && !tall(p) && innerHeight > innerWidth && pw > ph * 1.25; box.classList.toggle('tilt', tilt);
+      const k = tall(p) ? (innerWidth - 2 * m) / pw : tilt ? Math.min((innerHeight - 84) / pw, (innerWidth - 2 * m) / ph) : Math.min((innerWidth - 2 * m) / pw, (innerHeight - (small ? 150 : 148)) / ph);
       w = (tilt ? ph : pw) * k; h = (tilt ? pw : ph) * k;
       size(w, h);
     };
@@ -472,7 +476,7 @@
         pic.src = p.currentSrc || p.src;                       // already there, so it shows at once
         pic.alt = p.alt;
         const full = new Image();
-        full.src = p.dataset.full;
+        full.src = tall(p) ? p.dataset.tall : hand && p.dataset.hand || p.dataset.full;
         full.decode().then(() => { if (pics[cur] === p && !box.hidden) pic.src = full.src; }).catch(() => {});
       } else {
         const twin = p.cloneNode(true);
@@ -482,7 +486,7 @@
       fit(p); view.scrollTo(0, 0);
       num.textContent = `${cur + 1} / ${pics.length}`;
     };
-    const open = (p) => {
+    const open = (p, x, y) => {
       from = doc.activeElement;
       box.hidden = false;
       doc.body.style.paddingRight = `${innerWidth - root.clientWidth}px`;
@@ -490,7 +494,8 @@
       rest.forEach((el) => { el.inert = true; });
       load(pics.indexOf(p));
       box.offsetWidth; box.classList.add('on');
-      move(p.getBoundingClientRect());
+      const r = p.getBoundingClientRect();
+      if (tall(p) && y) closer(x, y, r); else move(r);
       box.focus({ preventScroll: true });
     };
     const shut = () => {
@@ -510,17 +515,17 @@
       };
     };
     const go = (d) => { load(cur + d); if (!calm) img.animate({ opacity: [0, 1], transform: [`translateX(${d * 36}px)`, 'none'] }, { duration: 420, easing: OUT }); };
-    const closer = (x, y) => {
-      const r = img.getBoundingClientRect(), rx = clamp((x - r.left) / r.width), ry = clamp((y - r.top) / r.height);
+    const closer = (x, y, r = img.getBoundingClientRect()) => {
+      const rx = clamp((x - r.left) / r.width), ry = clamp((y - r.top) / r.height);
       big = !big; box.classList.toggle('closer', big);
-      const k = big ? Math.max(hand ? 2.4 : 1.6, Math.min(3, wide(pics[cur]) / (tilt ? h : w))) : 1;
+      const k = !big ? 1 : tall(pics[cur]) ? Math.max(2, wide(pics[cur]) / w / devicePixelRatio) : Math.max(hand ? 2.4 : 1.6, Math.min(3, wide(pics[cur]) / (tilt ? h : w)));
       size(w * k, h * k);
       view.scrollTo(rx * w * k - x, ry * h * k - y);
       move(r, false, false);
     };
     doc.addEventListener('click', (e) => {
       const z = e.target.closest('.zoom'), p = e.target.closest('img[data-full]') || (z && $('img[data-full]:not([hidden]), .board-in', z.parentElement)) || (hand && !e.target.closest('a, button, .box, .nds') && e.target.closest('.board-in[data-zoom]'));
-      if (p && pics.includes(p)) open(p);
+      if (p && pics.includes(p)) open(p, z ? 0 : e.clientX, z ? 0 : e.clientY);
     });
     close.addEventListener('click', shut);
     $$('[data-go]', box).forEach((b) => b.addEventListener('click', () => go(+b.dataset.go)));
