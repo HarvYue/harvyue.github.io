@@ -683,14 +683,10 @@ html:not(.js) .back { height: auto; margin-top: 18px; }
 .show-go { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding-bottom: 3px; border-bottom: 1px solid rgb(255 255 255 / 0.32); font-size: 16px; transition: border-color 200ms, gap 320ms var(--out); } .show-go:hover { gap: 14px; border-color: #fff; } .show-go svg { width: 16px; height: 16px; }
 .show-row { display: grid; gap: 12px; } .show-row + .show-row { margin-top: 12px; }
 .show-pic { overflow: clip; background: #0b0b0d; } .show-pic > :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
-/* a picture in layers, one behind the other. --z: how near, in hundredths of its width (--u); every layer is made smaller by as much as it comes nearer, so at rest it is exactly the flat picture */
+/* a picture that is also there as a solid thing (deep.js): the canvas takes the place of the flat one once it is ready */
 .deep { position: relative; overflow: visible; background: none; } .deep img { display: block; width: 100%; height: auto; }
-.deep-in { position: absolute; inset: 0; visibility: hidden; perspective: calc(var(--u) * 130); pointer-events: none; }
-.deep-set { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
-.deep-l { position: absolute; transform: translateZ(calc(var(--z) * var(--u))) scale(calc(1 - var(--z) / 130)); transition: transform 1900ms var(--out); }
-.deep.wait .deep-l { transform: translateZ(calc(var(--z) * var(--u) * 3)) scale(calc(1 - var(--z) / 130)); }
-.deep-l > img { position: absolute; left: 0; top: 0; height: 100%; } .deep-left { opacity: var(--l, 0); } .deep-right { opacity: var(--r, 0); }
-.deep.on .deep-in { visibility: visible; } .deep.on > picture { visibility: hidden; }
+.deep-c { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
+.deep.on .deep-c { visibility: visible; } .deep.on > picture { visibility: hidden; }
 .show-row.n1 .show-pic > img { transition: transform 1600ms var(--out); } .show-row.n1 .show-pic.wait > img { transform: scale(1.04); }
 .show .ends { margin-top: clamp(96px, 12vw, 170px); }
 .only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
