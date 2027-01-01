@@ -188,5 +188,5 @@ export async function cover(canvas, { base, words, dark, still }) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); near = false; canvas.classList.remove('on'); });
   if (!still) go();
-  return { hold: (on) => { held = on; if (!on) wake(); }, theme: () => { night = dark() ? 1 : 0; paint(); wake(); }, words: () => { box = words(); wake(); }, at: (t) => { since = t; paint(); } };
+  return { hold: (on) => { held = on; if (!on) wake(); }, theme: () => { night = dark() ? 1 : 0; paint(); wake(); }, words: () => { box = words(); wake(); }, at: (t, c = clock) => { since = t; clock = c; paint(); } };
 }

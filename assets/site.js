@@ -8,6 +8,9 @@
   const $ = (s, el = doc) => el.querySelector(s), $$ = (s, el = doc) => [...el.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, mouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
   const thrifty = !!(navigator.connection && navigator.connection.saveData);
+  /* phones and tablets (.by-hand, set in the head of each page) get nothing that is worked out picture by picture: the ground is a small film, the clasp a
+     picture, and the clips come in a smaller size */
+  const hand = root.classList.contains('by-hand'), lean = (el, name) => (hand && el.dataset[`${name}S`]) || el.dataset[name];
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   const make = (html) => { const t = doc.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -117,7 +120,7 @@
     };
     const build = (m, load) => {
       if (m.clip) return m.clip;
-      const v = Object.assign(doc.createElement('video'), { muted: true, loop: true, playsInline: true, preload: load, className: 'clip', disablePictureInPicture: true, disableRemotePlayback: true, src: m.dataset.clip });
+      const v = Object.assign(doc.createElement('video'), { muted: true, loop: true, playsInline: true, preload: load, className: 'clip', disablePictureInPicture: true, disableRemotePlayback: true, src: lean(m, 'clip') });
       v.setAttribute('aria-hidden', 'true');
       v.tabIndex = -1;
       const line = make('<span class="clip-bar"><b><i></i></b></span>');
@@ -215,12 +218,26 @@
 
   /* ------------------------------------------------------------------------------------ the hills on the cover (cover.js) */
   const ground = $('.ground'), open = $('.open');
-  if (ground) opened(() => {
+  if (ground && !hand) opened(() => {
     const words = () => { const c = ground.getBoundingClientRect(), t = $('.open-text', open), f = t.firstElementChild.getBoundingClientRect(), l = t.lastElementChild.getBoundingClientRect(); return [-0.3, (f.top - c.top) / c.height, (Math.min(l.right, f.left + 620) - c.left) / c.width, (l.bottom - c.top) / c.height]; };
     const go = () => import(ground.dataset.src).then((m) => m.cover(ground, { base: ground.dataset.base, words, dark: () => root.dataset.theme === 'dark', still: calm }))
       .then((h) => { if (h) { hills = h; ground.classList.add('on'); } }).catch(() => { /* the still ground stays */ });
     requestAnimationFrame(() => setTimeout(go, 0));
   });
+  /* by hand: the picture is there from the start (site.css), the film of the same ground follows when everything else has come. A phone that saves its battery shows the picture */
+  if (ground && hand && !calm && !thrifty) {
+    const film = Object.assign(doc.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'none', className: 'ground', disablePictureInPicture: true, disableRemotePlayback: true });
+    film.setAttribute('aria-hidden', 'true'); film.tabIndex = -1;
+    let near = true, held = false, name = '';
+    const go = () => {
+      const now = `${ground.dataset.film}${innerWidth > 860 ? 'tablet' : 'phone'}${root.dataset.theme === 'dark' ? '-dark' : ''}.mp4`;
+      if (now !== name) { name = now; film.classList.remove('on'); film.src = now; }
+      if (near && !held && !doc.hidden) film.play().catch(() => {}); else film.pause();
+    };
+    film.addEventListener('playing', () => film.classList.add('on'));
+    opened(() => { const start = () => later(() => { ground.replaceWith(film); new IntersectionObserver(([e]) => { near = e.isIntersecting; go(); }).observe(film); doc.addEventListener('visibilitychange', go); }); if (doc.readyState === 'complete') start(); else addEventListener('load', start, { once: true }); });
+    hills = { hold: (on) => { held = on; go(); }, theme: go };
+  }
   doc.addEventListener('ask', (e) => { if (hills) hills.hold(e.detail); });
 
   /* --------------------------------------------------------------------------------------------------------- the badge
@@ -260,7 +277,7 @@
       for (; dt > 0; dt -= 1 / 240) {
         const h = Math.min(dt, 1 / 240);
         spring(fall, 62, 9.5, h); spring(sway, 34, 2.6, h); spring(tiltX, 90, 15, h); spring(tiltY, 90, 15, h);
-        lag.to = clamp(sway.v * -0.075, -7, 7); spring(lag, 74, 7.5, h);          // the badge comes after its strap
+        if (!hand) { lag.to = clamp(sway.v * -0.075, -7, 7); spring(lag, 74, 7.5, h); }          // the badge comes after its strap. The picture of the clasp cannot bend
         if (!hold || !hold.moved) spring(turnY, 58, 9.2, h);
       }
       paint();
@@ -281,14 +298,16 @@
     }));
 
     /* the plastic: only what is seen is worth a shader, so it comes once the page stands */
-    opened(() => requestAnimationFrame(() => setTimeout(() => import(skin.dataset.src).then((m) => {
+    if (!hand) opened(() => requestAnimationFrame(() => setTimeout(() => import(skin.dataset.src).then((m) => {
       const dark = () => root.dataset.theme === 'dark', logo = $('.face-top img', front);
       return (logo.decode ? logo.decode().catch(() => {}) : Promise.resolve()).then(() => {
         shine = m.plastic(skin, { size: () => [card.offsetWidth, card.offsetHeight], dark });
         metal = m.clasp(strap, { unit: () => card.offsetWidth / 100, bar: () => 150, dark, logo });
         if (!shine || !metal) return;
         const size = () => { tall = tag.offsetHeight; up = card.offsetHeight; edge = hang.offsetTop - strap.offsetTop; };
-        size(); paint(); tag.classList.add('glossy'); sized.push(() => { size(); shine.fit(); metal.fit(); paint(); });
+        size(); paint(); tag.classList.add('glossy'); sized.push(() => { if (!shine) return; size(); shine.fit(); metal.fit(); paint(); });
+        /* the system may take a canvas away at any time: then the picture of the clasp and the plain edge come back */
+        [skin, strap].forEach((c) => c.addEventListener('webglcontextlost', () => { shine = metal = null; tag.classList.remove('glossy'); }));
       });
     }).catch(() => { /* the plain edge stays */ }), 0)));
     doc.addEventListener('theme', () => { if (shine) paint(); });
@@ -360,7 +379,7 @@
       }, { passive: true });
       open.addEventListener('pointerleave', () => { tiltY.to = tiltX.to = 0; wake(); });
     }
-    tied.push((y, d) => { if (seen && !calm && d) { sway.v += clamp(d * 0.15, -24, 24); wake(); } });
+    tied.push((y, d) => { if (seen && !calm && d) { sway.v += hand ? clamp(d * 0.06, -7, 7) : clamp(d * 0.15, -24, 24); wake(); } });
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) wake(); }).observe(tag);
     doc.addEventListener('visibilitychange', wake);
     doc.addEventListener('ask', (e) => { over = e.detail; if (!over) wake(); });
@@ -377,7 +396,7 @@
   const loops = $$('video.lv');
   if (loops.length) {
     const io = new IntersectionObserver((all) => all.forEach(({ target: v, isIntersecting }) => {
-      if (isIntersecting && !calm) { if (!v.src) { v.src = v.dataset.src; v.addEventListener('playing', () => v.classList.add('runs'), { once: true }); } v.play().catch(() => {}); } else if (!v.paused) v.pause();
+      if (isIntersecting && !calm) { if (!v.src) { v.src = lean(v, 'src'); v.addEventListener('playing', () => v.classList.add('runs'), { once: true }); } v.play().catch(() => {}); } else if (!v.paused) v.pause();
     }), { rootMargin: '160px 0px' });
     opened(() => loops.forEach((v) => io.observe(v)));
   }
@@ -411,29 +430,33 @@
   });
 
   /* ------------------------------------------------------------------------------------------------- enlarged pictures
-     A click lifts the picture out of the page. A second click goes closer; drag or scroll to look around. */
+     A click lifts the picture out of the page. A second click goes closer; drag or scroll to look around. On a phone held upright a
+     wide picture lies on its side and fills the screen: turn the phone to read it. */
   const enlarge = () => {
     const pics = $$('img[data-full], .board-in[data-zoom]');
     if (!pics.length) return;
     const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>', A = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-    const box = make(`<div class="box" role="dialog" aria-modal="true" aria-label="Enlarged picture" tabindex="-1" hidden><div class="box-back"></div><div class="box-view"><img alt=""><div class="box-sheet" hidden></div></div>
+    const box = make(`<div class="box" role="dialog" aria-modal="true" aria-label="Enlarged picture" tabindex="-1" hidden><div class="box-back"></div><div class="box-view"><div class="box-frame"><img alt=""><div class="box-sheet" hidden></div></div></div>
+      <p class="box-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.500h6.500a1.500 1.500 0 0 1 1.500 1.500v6M5.500 5v14A1.500 1.500 0 0 0 7 20.500h3.500M14 20.500h5.500a1.500 1.500 0 0 0 1.500-1.500v-3.500a1.500 1.500 0 0 0-1.500-1.500H14M20.500 9.500c0-2.300-1-4-3-5M17.300 7l.2-2.700 2.700.2"/></svg>Turn your phone</p>
       <div class="box-ui box-close"><button type="button" aria-label="Close">${X}</button></div>
       <div class="box-ui box-nav"><button type="button" data-go="-1" aria-label="Previous picture">${A}</button><span></span><button type="button" data-go="1" aria-label="Next picture">${A}</button></div></div>`);
     doc.body.append(box);
     box.classList.toggle('one', pics.length < 2);
-    const view = $('.box-view', box), pic = $('img', view), paper = $('.box-sheet', view), num = $('.box-nav span', box), close = $('.box-close button', box);
+    const view = $('.box-view', box), img = $('.box-frame', view), pic = $('img', img), paper = $('.box-sheet', img), num = $('.box-nav span', box), close = $('.box-close button', box);
     const rest = $$('body > :not(.box):not(script)');
     const OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
-    let img = pic, cur = -1, w = 0, h = 0, big = false, from = null, drag = null;
+    let cur = -1, w = 0, h = 0, big = false, from = null, drag = null, tilt = false;
     const wide = (p) => +p.getAttribute('width') || 2 * (+p.style.getPropertyValue('--bw') + 40), high = (p) => +p.getAttribute('height') || 2 * (+p.style.getPropertyValue('--bh') + 40);          // a drawing is sharp at any size
     const fit = (p) => {
-      const pw = wide(p), ph = high(p), m = innerWidth < 861 ? 12 : 44;
-      const k = Math.min((innerWidth - 2 * m) / pw, (innerHeight - (innerWidth < 861 ? 150 : 148)) / ph);
-      w = pw * k; h = ph * k;
+      const pw = wide(p), ph = high(p), small = innerWidth < 861, m = small ? 12 : 44;
+      tilt = small && innerHeight > innerWidth && pw > ph * 1.25; box.classList.toggle('tilt', tilt);
+      const k = tilt ? Math.min((innerHeight - 84) / pw, (innerWidth - 2 * m) / ph) : Math.min((innerWidth - 2 * m) / pw, (innerHeight - (small ? 150 : 148)) / ph);
+      w = (tilt ? ph : pw) * k; h = (tilt ? pw : ph) * k;
       size(w, h);
     };
-    const size = (a, b) => { Object.assign(img.style, { width: `${a}px`, height: `${b}px`, marginLeft: `${Math.max(0, (innerWidth - a) / 2)}px`, marginTop: `${Math.max(0, (innerHeight - b) / 2)}px`, placeSelf: 'start' }); };
-    const move = (r, back) => {          // from the place r on the screen to where the picture is now, or the other way round
+    const size = (a, b) => { Object.assign(img.style, { width: `${a}px`, height: `${b}px`, marginLeft: `${Math.max(0, (innerWidth - a) / 2)}px`, marginTop: `${Math.max(0, tilt ? 68 + (innerHeight - 84 - b) / 2 : (innerHeight - b) / 2)}px` }); img.style.setProperty('--fw', `${a}px`); img.style.setProperty('--fh', `${b}px`); };
+    const move = (r, back, flat = tilt) => {          // from the place r on the screen to where the picture is now, or the other way round
+      if (flat) return img.animate(back ? { opacity: [1, 0] } : { opacity: [0, 1], transform: ['scale(0.94)', 'none'] }, { duration: calm ? 1 : back ? 180 : 320, easing: OUT, fill: back ? 'forwards' : 'none' });
       const t = img.getBoundingClientRect(), k = `translate(${r.left - t.left}px, ${r.top - t.top}px) scale(${r.width / t.width}, ${r.height / t.height})`;
       img.style.transformOrigin = '0 0';
       return img.animate({ transform: back ? ['none', k] : [k, 'none'] }, { duration: calm ? 1 : back ? 380 : 480, easing: OUT, fill: back ? 'forwards' : 'none' });
@@ -441,16 +464,16 @@
     const load = (i) => {
       cur = (i + pics.length) % pics.length;
       const p = pics[cur];
-      big = false; box.classList.remove('big');
+      big = false; box.classList.remove('closer');
       img.getAnimations().forEach((a) => a.cancel());
       const flat = p.matches('img');
-      pic.hidden = !flat; paper.hidden = flat; img = flat ? pic : paper;
+      pic.hidden = !flat; paper.hidden = flat;
       if (flat) {
         pic.src = p.currentSrc || p.src;                       // already there, so it shows at once
         pic.alt = p.alt;
         const full = new Image();
         full.src = p.dataset.full;
-        full.decode().then(() => { if (pics[cur] === p) pic.src = full.src; }).catch(() => {});
+        full.decode().then(() => { if (pics[cur] === p && !box.hidden) pic.src = full.src; }).catch(() => {});
       } else {
         const twin = p.cloneNode(true);
         $$('img', twin).forEach((i) => { i.loading = 'eager'; i.sizes = '90vw'; });
@@ -489,15 +512,15 @@
     const go = (d) => { load(cur + d); if (!calm) img.animate({ opacity: [0, 1], transform: [`translateX(${d * 36}px)`, 'none'] }, { duration: 420, easing: OUT }); };
     const closer = (x, y) => {
       const r = img.getBoundingClientRect(), rx = clamp((x - r.left) / r.width), ry = clamp((y - r.top) / r.height);
-      big = !big; box.classList.toggle('big', big);
-      const k = big ? Math.max(1.6, Math.min(3, wide(pics[cur]) / w)) : 1;
+      big = !big; box.classList.toggle('closer', big);
+      const k = big ? Math.max(hand ? 2.4 : 1.6, Math.min(3, wide(pics[cur]) / (tilt ? h : w))) : 1;
       size(w * k, h * k);
       view.scrollTo(rx * w * k - x, ry * h * k - y);
-      move(r);
+      move(r, false, false);
     };
     doc.addEventListener('click', (e) => {
-      const z = e.target.closest('.zoom'), p = e.target.closest('img[data-full]') || (z && $('img[data-full]:not([hidden]), .board-in', z.parentElement));
-      if (p) open(p);
+      const z = e.target.closest('.zoom'), p = e.target.closest('img[data-full]') || (z && $('img[data-full]:not([hidden]), .board-in', z.parentElement)) || (hand && !e.target.closest('a, button, .box, .nds') && e.target.closest('.board-in[data-zoom]'));
+      if (p && pics.includes(p)) open(p);
     });
     close.addEventListener('click', shut);
     $$('[data-go]', box).forEach((b) => b.addEventListener('click', () => go(+b.dataset.go)));
@@ -512,7 +535,7 @@
       if (e.key === 'ArrowRight') go(1);
       if (e.key === 'ArrowLeft') go(-1);
     });
-    addEventListener('resize', () => { if (!box.hidden) { big = false; box.classList.remove('big'); fit(pics[cur]); } });
+    addEventListener('resize', () => { if (!box.hidden) { big = false; box.classList.remove('closer'); fit(pics[cur]); } });
   };
   enlarge();
 
@@ -576,15 +599,15 @@
   addEventListener('pageshow', () => root.classList.remove('leaving'));
   addEventListener('hashchange', () => { root.dataset.walked = '1'; });
   if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) {
-    const had = {};
-    const fetchSoon = (e) => {
-      const a = e.target.closest && e.target.closest('a[href^="/"]');
-      if (!a || had[a.pathname] || a.pathname === location.pathname) return;
-      had[a.pathname] = 1;
-      doc.head.append(Object.assign(doc.createElement('link'), { rel: 'prefetch', href: a.pathname }));
-    };
-    doc.addEventListener('mouseover', fetchSoon, { passive: true });
-    doc.addEventListener('touchstart', fetchSoon, { passive: true });
+    const had = { [location.pathname]: 1 };          // an ordinary request fills the store of the browser: when the link is followed the page is there at once
+    const warm = (a) => { if (!a || had[a.pathname] || a.target || a.origin !== location.origin) return; had[a.pathname] = 1; fetch(a.pathname, { priority: 'low', credentials: 'same-origin' }).catch(() => { delete had[a.pathname]; }); };
+    const soonest = (e) => warm(e.target.closest && e.target.closest('a[href^="/"]'));
+    doc.addEventListener('mouseover', soonest, { passive: true });
+    doc.addEventListener('touchstart', soonest, { passive: true });
+    if (!thrifty && 'IntersectionObserver' in window) {          // a card that comes into view is the page you may open next
+      const near = new IntersectionObserver((all) => all.forEach((e) => { if (e.isIntersecting) { near.unobserve(e.target); later(() => warm(e.target)); } }), { rootMargin: '0px 0px 25% 0px' });
+      $$('a.card, a.next-card, a.return').forEach((a) => near.observe(a));
+    }
   }
 
   /* ------------------------------------------------------------------------------------------------ Ask Hongyu (ask.js)

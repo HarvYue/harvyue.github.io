@@ -683,7 +683,7 @@ html:not(.js) .back { height: auto; margin-top: 18px; }
 .only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* figures on a sheet of white paper: drawn in plots.py, or Hongyu's own boards (.sheet). They stay white in the dark version. Pale panels, thin
-   lines, few words. On a phone the sheet keeps its size and can be pushed sideways */
+   lines, few words. On a phone the whole sheet is shown; a tap lays it on its side, as large as the screen */
 .board { position: relative; min-width: 0; }
 .board-s, .sheet > img { background: #fff; color: #2a3446; border-radius: var(--fig-r); box-shadow: 0 0 0 1px var(--hair); }
 .board-s { padding: var(--sheet); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -906,9 +906,13 @@ html:not(.js) .back { height: auto; margin-top: 18px; }
 .box.on .box-back { opacity: 1; }
 .box-view { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; display: grid; }
 .box-view::-webkit-scrollbar { display: none; }
-.box-view > :is(img, .box-sheet) { place-self: center; max-width: none; border-radius: 12px; background: #fff; cursor: zoom-in; will-change: transform; }
-.box.big .box-view > :is(img, .box-sheet) { cursor: zoom-out; }
-.box-view > [hidden] { display: none; }
+.box-frame { position: relative; place-self: start; border-radius: 12px; overflow: clip; background: #fff; cursor: zoom-in; will-change: transform; }
+.box.closer .box-frame { cursor: zoom-out; }
+.box-frame > :is(img, .box-sheet) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; }
+.tilt .box-frame > :is(img, .box-sheet) { left: 100%; width: var(--fh); height: var(--fw); transform: rotate(90deg); transform-origin: 0 0; }          /* on its side: its top is the right edge of the phone */
+.box-frame > [hidden] { display: none; }
+.box-hint { position: absolute; left: 20px; top: 27px; display: none; align-items: center; gap: 9px; font-size: 15px; color: var(--soft); opacity: 0; transition: opacity 240ms 120ms; pointer-events: none; } .box-hint svg { width: 22px; height: 22px; stroke-width: 1.5; }
+.tilt .box-hint { display: flex; } .box.on .box-hint { opacity: 1; } .tilt .box-nav { display: none; }
 .box-sheet { display: grid; place-items: center; }
 .box-sheet .board-in { min-width: 0; width: calc(100% * var(--bw) / (var(--bw) + 40)); }
 .box-ui { position: absolute; display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 99px; background: var(--panel); box-shadow: 0 0 0 1px var(--hair), 0 14px 40px -14px rgb(40 32 22 / 0.4); opacity: 0; transition: opacity 240ms; }
@@ -946,7 +950,7 @@ html.boxed { overflow: hidden; }
   .card-end { padding-top: 18px; }
 }
 @media (max-width: 960px) {
-  .big { display: none !important; }
+  .btn.big { display: none !important; }
   .open-in { grid-template-columns: minmax(0, 1fr); min-height: 0; justify-items: center; }
   .tag { --h: min(520px, 128vw); position: relative; order: -1; }
   .open-text { width: 100%; padding: 8px 0 96px; }
@@ -1019,25 +1023,16 @@ html.boxed { overflow: hidden; }
   .next-m { width: 36vw; }
   .next-t span { display: none; }
   .fig.part-w { width: max(var(--w), 70%); }
-  .zoom { opacity: 1; transform: none; width: 30px; height: 30px; right: 9px; top: 9px; }
-  .zoom svg { width: 15px; height: 15px; }
+  /* a tap anywhere opens a picture; the small sign stands only on the sheets, where there is more to read */
+  .zoom { display: none; } :is(.sheet, .board) > .zoom { display: grid; opacity: 1; transform: none; width: 26px; height: 26px; right: 6px; top: 6px; }
+  .zoom svg { width: 13px; height: 13px; }
   .ask-fab { width: 50px; height: 50px; padding: 0; justify-content: center; border-radius: 50%; }
   .ask-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ask-fab .spark { width: 21px; height: 21px; }
   .last .actions { justify-content: center; }
-  .sheet.wide > img { width: 820px; }
   .photos.lead-1 { grid-template-columns: 1fr 1fr; }
   .photos.lead-1 .fig:first-child { grid-column: span 2; aspect-ratio: 4 / 3; grid-row: auto; }
-  .board-s { padding: 16px; background: linear-gradient(90deg, #fff 40%, #fff0) 0 0 / 40px 100% no-repeat local, linear-gradient(270deg, #fff 40%, #fff0) 100% 0 / 40px 100% no-repeat local,
-    linear-gradient(90deg, rgb(40 56 96 / 0.15), transparent) 0 0 / 13px 100% no-repeat, linear-gradient(270deg, rgb(40 56 96 / 0.15), transparent) 100% 0 / 13px 100% no-repeat, #fff; }          /* a shade at the side where there is more */
-  .board > .zoom, .board.draws > .zoom { display: none; }
-  .fig.wide { margin-right: calc(-1 * var(--side)); padding-right: var(--side); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .fig.wide::-webkit-scrollbar { display: none; }
-  .fig.wide > img { width: 190vw; max-width: none; }
-  .fig.wide .zoom { display: none; }
-  .stack:has(.wide) { overflow: visible; box-shadow: none; border-radius: 0; }
-  .stack .fig.wide + .fig.wide { margin-top: 10px; }
-  .stack .fig.wide > img { border-radius: var(--fig-r); box-shadow: 0 0 0 1px var(--hair); }
+  .board-s { padding: 12px; overflow: visible; } .board-in { min-width: 0; }
 }
 @media (max-width: 480px) {
   .app-cards { grid-template-columns: minmax(0, 1fr); }
@@ -1049,6 +1044,22 @@ html.boxed { overflow: hidden; }
   .facts, .facts.n5, .facts.n6 { gap: 16px 18px; }
   .site nav { gap: 18px; }
 }
+/* phones and tablets (.by-hand, set in the head of each page): nothing is worked out picture by picture. The ground is a picture, then a small film of itself
+   (build/covers/ground-films.py); the clasp is a picture; no ring turns, and only the bar at the top is see-through */
+.by-hand .open::before { background: #f7f7f7 url(/assets/ground-phone.webp) 50% 0 / cover no-repeat; }
+.by-hand[data-theme="dark"] .open::before { background: #0c0d10 url(/assets/ground-phone-dark.webp) 50% 0 / cover no-repeat; }
+@media (min-width: 861px) {
+  .by-hand .open::before { background-image: url(/assets/ground-tablet.webp); } .by-hand[data-theme="dark"] .open::before { background-image: url(/assets/ground-tablet-dark.webp); }
+}
+.by-hand img.clasp { height: auto; top: auto; bottom: calc(100% - (var(--bar) + 68px + var(--u) * 23.700)); content: url(/assets/badge-clasp-hand.webp); }          /* its hook ends in the hole, whatever the size of the badge */
+.by-hand .tag { clip-path: inset(var(--bar) -50vw -50vh); }          /* the strap comes out from under the bar */
+.by-hand video.ground { object-fit: cover; object-position: 50% 0; }
+.by-hand :is(.rim, .skin, canvas.clasp, .glow) { display: none; } .by-hand :is(.card, .next-card, .gate)::before { content: none; }
+.by-hand .tag .front::after { background: linear-gradient(112deg, transparent 20%, rgb(255 255 255 / 0.20) 31%, rgb(255 255 255 / 0.05) 45%, transparent 46% 70%, rgb(255 255 255 / 0.12) 78%, transparent 90%); }          /* what the plastic reflects, standing still */
+.by-hand :is(.ask-fab, .toc-now) { background: color-mix(in srgb, var(--panel) 97%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media not all and (hover: hover) and (pointer: fine) { @view-transition { navigation: none; } }          /* the next page is fetched early and simply comes */
+@media (max-width: 860px) { :root { --sheet: 14px; } .open { --cover: max(100svh, 620px); } .p-about .open { --cover: max(100svh, 620px); } }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
