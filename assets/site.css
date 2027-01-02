@@ -700,7 +700,7 @@ html:not(.js) .back { height: auto; margin-top: 18px; }
 .sheet img { box-sizing: border-box; padding: var(--sheet); }          /* every sheet has the same distance to its edge; build.py takes the margins off the boards */
 .sheet.full img { padding: 0; } .sheet.near img { padding: 18px 16px; }          /* boards that had a frame of their own, and photos, fill the card: the card is the frame */
 @media (max-width: 860px) { .sheet.near img { padding: var(--sheet); } } @media (max-width: 600px) { .sheet.full:not(.full-p) img { padding: var(--sheet); } }
-.board-in { position: relative; isolation: isolate; min-width: var(--least); aspect-ratio: var(--bw) / var(--bh); }
+.board-in { position: relative; isolation: isolate; min-width: min(var(--least), 600px); aspect-ratio: var(--bw) / var(--bh); }
 .board-in > :is(svg, img) { position: absolute; }
 .board-in > svg, .nd-a { inset: 0; width: 100%; height: 100%; overflow: visible; fill: currentColor; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; }
 .board-in > .ink-low { z-index: 0; } .board-in > .ink-top { z-index: 1; }
