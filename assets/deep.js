@@ -10,7 +10,7 @@ in vec3 at; out vec3 p; uniform mat4 view; void main() { p = at; gl_Position = v
 const NAMES = ['A', 'B', 'C', 'D', 'E', 'F'];          // four directions further off are asked about places that are hidden in the two nearest
 const F = `#version 300 es
 precision highp float; in vec3 p; out vec4 color;
-uniform mat4 from[6]; uniform float share[6]; uniform vec2 slack, lens, same, grain;
+uniform mat4 from[6]; uniform float share[6]; uniform vec2 slack, lens, same, grain; uniform vec3 here, eye[2];
 ${NAMES.map((k) => `uniform sampler2D skin${k}; uniform highp sampler2D depth${k};`).join(' ')}
 struct Seen { vec4 sure, edge; float s, e; };                                   // what is surely seen in a picture, and what lies at the edge of something nearer there
 const vec2 near[4] = vec2[4](vec2(1., 0.), vec2(-1., 0.), vec2(0., 1.), vec2(0., -1.));
@@ -28,7 +28,9 @@ vec4 dim = vec4(0.); float t = 0.;
 void ask(mat4 m, sampler2D skin, highp sampler2D depth, float w, inout Seen v) { if (w < .001) return; vec3 r = place(m); add(v, textureLod(skin, vec2(r.x, 1. - r.y), 0.), w * free(r, depth, 0.)); }
 void main() {
   vec3 ra = place(from[0]), rb = place(from[1]); vec2 pa = vec2(ra.x, 1. - ra.y), pb = vec2(rb.x, 1. - rb.y), a = free(ra, depthA, same.x), b2 = free(rb, depthB, same.y); vec4 ca = texture(skinA, pa, -.5), cb = texture(skinB, pb, -.5);
-  float wa = max(share[0], .02 * (1. - b2.x)), wb = max(share[1], .02 * (1. - a.x));                                     // what one of the two does not see is taken from the other, even if that one is much further off
+  vec3 n = normalize(cross(dFdx(p), dFdy(p))); if (dot(n, here - p) < 0.) n = -n;                                             // a picture that looks along the cloth knows little about it: lettering would come twice
+  vec2 face = mix(vec2(smoothstep(.06, .42, dot(n, normalize(eye[0] - p))), smoothstep(.06, .42, dot(n, normalize(eye[1] - p)))) * .97 + .03, vec2(1.), same);
+  float wa = max(share[0] * face.x, .02 * (1. - b2.x)), wb = max(share[1] * face.y, .02 * (1. - a.x));                                     // what one of the two does not see is taken from the other, even if that one is much further off
   Seen v = Seen((ca * a.x * wa + cb * b2.x * wb), (ca * a.y * wa + cb * b2.y * wb), a.x * wa + b2.x * wb, a.y * wa + b2.y * wb); dim = textureLod(skinA, pa, 5.) * share[0] + textureLod(skinB, pb, 5.) * share[1]; t = share[0] + share[1];
   float clear = smoothstep(.0, .55, max(a.x, b2.x)), rim = smoothstep(.0, .55, max(a.y, b2.y)); vec4 c = v.sure / max(v.s, .0002);
   if (clear < .999) {
@@ -61,7 +63,7 @@ export async function solid(canvas, set, width, paint) {
   };
   const show = build(V, F), measure = build(V, '#version 300 es\nprecision mediump float; void main() {}');
   if (!show || !measure) return null;
-  const u = Object.fromEntries(['view', 'from', 'share', 'slack', 'lens', 'same', 'grain', ...NAMES.flatMap((k) => [`skin${k}`, `depth${k}`])].map((k) => [k, gl.getUniformLocation(show, k)])), seen = gl.getUniformLocation(measure, 'view');
+  const u = Object.fromEntries(['view', 'from', 'share', 'slack', 'lens', 'same', 'grain', 'here', 'eye', ...NAMES.flatMap((k) => [`skin${k}`, `depth${k}`])].map((k) => [k, gl.getUniformLocation(show, k)])), seen = gl.getUniformLocation(measure, 'view');
 
   // the net: the places, then three numbers for every triangle
   const places = set.verts * 6 + (set.verts % 2) * 2, wide = set.verts > 65535, kind = wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, count = set.tris * 3, mesh = gl.createVertexArray();
@@ -77,6 +79,7 @@ export async function solid(canvas, set, width, paint) {
     return [...m, 0, 0, A * set.eye + B, set.eye];
   };
   const views = set.views.map((v) => view(...v, crop)), [tilt, start] = set.views[0];
+  const eye = (ax, ay) => { const a = ax * Math.PI / 180, b = ay * Math.PI / 180, r = set.eye / set.unit; return [-Math.cos(a) * Math.sin(b) * r, Math.sin(a) * r, Math.cos(a) * Math.cos(b) * r]; }, eyes = set.views.map((v) => eye(...v));          // where the camera stands, as the product sees it
   const plain = (unit, t, soft) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   const fine = gl.getExtension('EXT_texture_filter_anisotropic'), frame = gl.createFramebuffer(), MAP = crop < 1 ? 720 : 1152, high = Math.round(MAP * set.tall / crop);
 
@@ -125,7 +128,7 @@ export async function solid(canvas, set, width, paint) {
       gl.useProgram(show); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(mesh);
       safe.forEach((k, m) => { gl.activeTexture(gl.TEXTURE0 + 2 * m); gl.bindTexture(gl.TEXTURE_2D, m < 2 ? has(k) : soft[k] || sharp[k]); gl.uniform1i(u[`skin${NAMES[m]}`], 2 * m); gl.activeTexture(gl.TEXTURE0 + 2 * m + 1); gl.bindTexture(gl.TEXTURE_2D, far[m]); gl.uniform1i(u[`depth${NAMES[m]}`], 2 * m + 1); });
       gl.uniform1fv(u.share, weight); gl.uniform2f(u.slack, ...set.slack); gl.uniform2f(u.grain, 1.6 / MAP, 1.6 / high); gl.uniform2f(u.lens, set.near, set.far); const by = (k) => { const d = Math.abs(mod(k - a + n / 2, n) - n / 2) * step + Math.abs(ax); return Math.max(0, 1 - d / 1.6); }; gl.uniform2f(u.same, by(p), by(q));
-      gl.uniformMatrix4fv(u.from, false, safe.flatMap((k) => views[k])); gl.uniformMatrix4fv(u.view, false, view(tilt + ax, start + ay, crop)); gl.drawElements(gl.TRIANGLES, count, kind, 0);
+      gl.uniform3fv(u.eye, [...eyes[safe[0]], ...eyes[safe[1]]]); gl.uniform3fv(u.here, eye(tilt + ax, start + ay)); gl.uniformMatrix4fv(u.from, false, safe.flatMap((k) => views[k])); gl.uniformMatrix4fv(u.view, false, view(tilt + ax, start + ay, crop)); gl.drawElements(gl.TRIANGLES, count, kind, 0);
     },
     /* those beside the picture at rest: enough for a look to the left and right, `lean` degrees far */
     beside(lean) { const m = Math.ceil(lean / step); for (let k = 1; k <= m + 1; k++) for (const v of [k, n - k]) { if (k <= m) bring(sharp, v, large); else bring(soft, v, small); } },
