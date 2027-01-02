@@ -1,23 +1,23 @@
-/* A product as a solid thing that can be turned all the way round (page of Frontier). build/model/ has the real shapes; Cycles has worked out the
-   picture from 24 or 36 directions, with the lamps standing still. Here the shapes are a net of some 40 000 triangles. For every pixel the net says which
+/* A product as a solid thing (page of Frontier): one that can be turned all the way round, or one that only leans after the mouse. build/model/ has the real
+   shapes; Cycles has worked out the picture from 24 directions all round, or from 7 beside one another (set.step), with the lamps standing still. Here the shapes are a net of some 40 000 triangles. For every pixel the net says which
    place of the product is seen there, and the two nearest pictures say how that place looks; they are mixed by how near each of them is. What was
    hidden in a picture is not asked of it (that is what the depth maps are for); then four others further off are asked. At rest it is exactly the flat picture.
    Every direction is there twice: small, which is enough while it turns, and sharp, which comes when it slows down. Drawn only while it moves.
    site.js says how far it is turned. */
-const MAP = 1152, SHARP = 5;
+const SHARP = 5;
 const V = `#version 300 es
 in vec3 at; out vec3 p; uniform mat4 view; void main() { p = at; gl_Position = view * vec4(at, 1.); }`;
 const NAMES = ['A', 'B', 'C', 'D', 'E', 'F'];          // four directions further off are asked about places that are hidden in the two nearest
 const F = `#version 300 es
 precision highp float; in vec3 p; out vec4 color;
-uniform mat4 from[6]; uniform float share[6]; uniform vec2 slack, lens, same;
+uniform mat4 from[6]; uniform float share[6]; uniform vec2 slack, lens, same, grain;
 ${NAMES.map((k) => `uniform sampler2D skin${k}; uniform highp sampler2D depth${k};`).join(' ')}
 struct Seen { vec4 sure, edge; float s, e; };                                   // what is surely seen in a picture, and what lies at the edge of something nearer there
-const vec2 near[4] = vec2[4](vec2(${1.6 / MAP}, 0.), vec2(${-1.6 / MAP}, 0.), vec2(0., ${2.8 / MAP}), vec2(0., ${-2.8 / MAP}));
+const vec2 near[4] = vec2[4](vec2(1., 0.), vec2(-1., 0.), vec2(0., 1.), vec2(0., -1.));
 float far(float d) { return lens.x * lens.y / (lens.y - d * (lens.y - lens.x)); }
 vec3 place(mat4 m) { vec4 q = m * vec4(p, 1.); return q.xyz / q.w * .5 + .5; }
 vec2 free(vec3 r, highp sampler2D depth, float same) {                           // same: it is looked at from the very direction of the picture, then whatever shows there is right
-  float z = far(r.z), a = far(textureLod(depth, r.xy, 0.).r), b = a, c = a; for (int k = 0; k < 4; k++) { float d = far(textureLod(depth, r.xy + near[k], 0.).r); b = min(b, d); c = max(c, d); }
+  float z = far(r.z), a = far(textureLod(depth, r.xy, 0.).r), b = a, c = a; for (int k = 0; k < 4; k++) { float d = far(textureLod(depth, r.xy + near[k] * grain, 0.).r); b = min(b, d); c = max(c, d); }
   float edge = 1. - smoothstep(slack.x, slack.y, z - c), sure = (1. - smoothstep(slack.x, slack.y, z - a)) * (1. - smoothstep(slack.y * 3., slack.y * 4.5, z - b)); return vec2(mix(sure, edge, same), edge);
 }
 void add(inout Seen v, vec4 c, vec2 a) { v.sure += c * a.x; v.s += a.x; v.edge += c * a.y; v.e += a.y; }
@@ -43,9 +43,10 @@ const picture = (blob) => {
 };
 
 export async function solid(canvas, set, width, paint) {
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, powerPreference: 'low-power' });
+  const crop = set.crop || 1, gl = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, powerPreference: 'low-power' });          // crop: the pictures, and this canvas, hold only the middle of the frame, that much of its width
   if (!gl) return null;
-  const n = set.views.length, want = Math.min(width * Math.min(2, devicePixelRatio || 1), (navigator.deviceMemory || 8) < 8 ? 1900 : 9999), small = choose(set.files[0], Math.min(want, 960)), large = choose(set.files[0], want);
+  const n = set.views.length, step = set.step || 360 / n, round = n * step;
+  const want = Math.min(width * Math.min(2, devicePixelRatio || 1), (navigator.deviceMemory || 8) < 8 ? 1900 : 9999) * crop, small = choose(set.files[0], Math.min(want, 960 * crop)), large = choose(set.files[0], want);
   const bytes = {}, get = (k, w) => (bytes[`${k}-${w}`] = bytes[`${k}-${w}`] || fetch(set.files[k][w]).then((r) => { if (!r.ok) throw r.status; return r.blob(); }).catch((e) => { delete bytes[`${k}-${w}`]; throw e; }));
   const [net, first] = await Promise.all([fetch(set.net).then((r) => { if (!r.ok) throw r.status; return r.arrayBuffer(); }), get(0, large).then(picture)]);
 
@@ -56,7 +57,7 @@ export async function solid(canvas, set, width, paint) {
   };
   const show = build(V, F), measure = build(V, '#version 300 es\nprecision mediump float; void main() {}');
   if (!show || !measure) return null;
-  const u = Object.fromEntries(['view', 'from', 'share', 'slack', 'lens', 'same', ...NAMES.flatMap((k) => [`skin${k}`, `depth${k}`])].map((k) => [k, gl.getUniformLocation(show, k)])), seen = gl.getUniformLocation(measure, 'view');
+  const u = Object.fromEntries(['view', 'from', 'share', 'slack', 'lens', 'same', 'grain', ...NAMES.flatMap((k) => [`skin${k}`, `depth${k}`])].map((k) => [k, gl.getUniformLocation(show, k)])), seen = gl.getUniformLocation(measure, 'view');
 
   // the net: the places, then three numbers for every triangle
   const places = set.verts * 6 + (set.verts % 2) * 2, wide = set.verts > 65535, kind = wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, count = set.tris * 3, mesh = gl.createVertexArray();
@@ -66,14 +67,14 @@ export async function solid(canvas, set, width, paint) {
 
   // the camera of the renders, and a turn: first about the upright axis, then about the level one
   const sx = 2 / set.wide, sy = sx / set.tall, A = (set.far + set.near) / (set.far - set.near), B = -2 * set.far * set.near / (set.far - set.near);
-  const view = (ax, ay) => {
+  const view = (ax, ay, part = 1) => {
     const a = ax * Math.PI / 180, b = ay * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), m = [];
-    for (const [x, y, z] of [[cb, sa * sb, -ca * sb], [0, ca, sa], [sb, -sa * cb, ca * cb]]) m.push(sx * x * set.unit, sy * y * set.unit, -A * z * set.unit, -z * set.unit);
+    for (const [x, y, z] of [[cb, sa * sb, -ca * sb], [0, ca, sa], [sb, -sa * cb, ca * cb]]) m.push(sx / part * x * set.unit, sy * y * set.unit, -A * z * set.unit, -z * set.unit);
     return [...m, 0, 0, A * set.eye + B, set.eye];
   };
-  const views = set.views.map((v) => view(...v)), step = 360 / n, [tilt, start] = set.views[0];
+  const views = set.views.map((v) => view(...v, crop)), [tilt, start] = set.views[0];
   const plain = (unit, t, soft) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, soft ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
-  const fine = gl.getExtension('EXT_texture_filter_anisotropic'), frame = gl.createFramebuffer(), high = Math.round(MAP * set.tall);
+  const fine = gl.getExtension('EXT_texture_filter_anisotropic'), frame = gl.createFramebuffer(), MAP = crop < 1 ? 720 : 1152, high = Math.round(MAP * set.tall / crop);
 
   /* what is there of every direction: how far away things are (depth), the small picture, the sharp one */
   const depth = [], soft = [], sharp = []; let order = [], lost = false, queue = Promise.resolve(), awake = true;
@@ -97,27 +98,30 @@ export async function solid(canvas, set, width, paint) {
     const id = `${k}-${w}`; if (store[k] || asked.has(id)) return; asked.add(id);
     get(k, w).then((b) => { queue = queue.then(() => (awake && !lost ? picture(b).then((img) => { lay(store, k, img); paint(); }) : 0)).catch(() => {}).then(() => { asked.delete(id); }); }).catch(() => { asked.delete(id); });
   };
-  let pair = [0, 0];
+  let pair = [0, 0], ease = 1, still = true, box = width;
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0); deepOf(0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame); const whole = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   if (!whole) return null;
-  lay(sharp, 0, first);
+  lay(sharp, 0, first); if (crop < 1) { canvas.style.left = `${(1 - crop) * 50}%`; canvas.style.width = `${crop * 100}%`; }
   canvas.addEventListener('webglcontextlost', () => { lost = true; canvas.dispatchEvent(new Event('gone')); });
   const mod = (v, m) => ((v % m) + m) % m, has = (k) => sharp[k] || soft[k];
   return {
-    fit(px) { const r = Math.min(2, devicePixelRatio || 1), x = Math.round(px * r), y = Math.round(px * r * set.tall); if (canvas.width !== x || canvas.height !== y) { canvas.width = x; canvas.height = y; } },
+    fit(px) { box = px || box; const r = Math.min(2, devicePixelRatio || 1) * (still ? 1 : ease), x = Math.round(box * crop * r), y = Math.round(box * r * set.tall); if (canvas.width !== x || canvas.height !== y) { canvas.width = x; canvas.height = y; } },
+    /* this machine cannot keep up: fewer points while it moves. At rest it is as sharp as ever */
+    lighter() { if (ease > 0.45) ease *= 0.78; },
     /* degrees from the place of rest: ax about the level axis (more than 0: it looks down), ay about the upright one (more than 0: it looks to the right); fast: it is turning quickly */
-    draw(ax, ay, fast) {
+    draw(ax, ay, fast, rests = true) {
       if (lost) return;
-      const a = mod(ay, 360) / step, i = Math.floor(a) % n, j = (i + 1) % n, f = a - Math.floor(a), g = Math.max(0, Math.min(1, (f - 0.5) * 1.5 + 0.5)), e = g * g * (3 - 2 * g); let p = i, q = j, s = 1 - e;
+      if (still !== rests && ease < 1) { still = rests; this.fit(); } still = rests;
+      const a = mod(ay, round) / step, i = Math.floor(a) % n, j = (i + 1) % n, f = a - Math.floor(a), g = Math.max(0, Math.min(1, (f - 0.5) * 1.5 + 0.5)), e = g * g * (3 - 2 * g); let p = i, q = j, s = 1 - e;
       pair = [i, j];
       if (!fast) { if (f < 0.985) bring(sharp, i, large); if (f > 0.015) bring(sharp, j, large); }
       if (!has(p) && !has(q)) { let best = 999; for (let k = 0; k < n; k++) if (has(k)) { const d = Math.abs(mod(k - a + n / 2, n) - n / 2); if (d < best) { best = d; p = q = k; } } s = 1; } else if (!has(p)) { p = q; s = 1; } else if (!has(q)) { q = p; s = 1; }
       const six = [p, q, mod(i - 1, n), mod(j + 1, n), mod(i - 2, n), mod(j + 2, n)], weight = [s, 1 - s, 1, 1, 1, 1].map((w, k) => (has(six[k]) ? w : 0)), safe = six.map((k) => (has(k) ? k : p)), far = safe.map(deepOf);
       gl.useProgram(show); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(mesh);
       safe.forEach((k, m) => { gl.activeTexture(gl.TEXTURE0 + 2 * m); gl.bindTexture(gl.TEXTURE_2D, m < 2 ? has(k) : soft[k] || sharp[k]); gl.uniform1i(u[`skin${NAMES[m]}`], 2 * m); gl.activeTexture(gl.TEXTURE0 + 2 * m + 1); gl.bindTexture(gl.TEXTURE_2D, far[m]); gl.uniform1i(u[`depth${NAMES[m]}`], 2 * m + 1); });
-      gl.uniform1fv(u.share, weight); gl.uniform2f(u.slack, ...set.slack); gl.uniform2f(u.lens, set.near, set.far); const by = (k) => { const d = Math.abs(mod(k - a + n / 2, n) - n / 2) * step + Math.abs(ax); return Math.max(0, 1 - d / 1.6); }; gl.uniform2f(u.same, by(p), by(q));
-      gl.uniformMatrix4fv(u.from, false, safe.flatMap((k) => views[k])); gl.uniformMatrix4fv(u.view, false, view(tilt + ax, start + ay)); gl.drawElements(gl.TRIANGLES, count, kind, 0);
+      gl.uniform1fv(u.share, weight); gl.uniform2f(u.slack, ...set.slack); gl.uniform2f(u.grain, 1.6 / MAP, 1.6 / high); gl.uniform2f(u.lens, set.near, set.far); const by = (k) => { const d = Math.abs(mod(k - a + n / 2, n) - n / 2) * step + Math.abs(ax); return Math.max(0, 1 - d / 1.6); }; gl.uniform2f(u.same, by(p), by(q));
+      gl.uniformMatrix4fv(u.from, false, safe.flatMap((k) => views[k])); gl.uniformMatrix4fv(u.view, false, view(tilt + ax, start + ay, crop)); gl.drawElements(gl.TRIANGLES, count, kind, 0);
     },
     /* those beside the picture at rest: enough for a look to the left and right, `lean` degrees far */
     beside(lean) { const m = Math.ceil(lean / step); for (let k = 1; k <= m + 1; k++) for (const v of [k, n - k]) { if (k <= m) bring(sharp, v, large); else bring(soft, v, small); } },

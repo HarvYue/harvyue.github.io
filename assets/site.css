@@ -715,7 +715,14 @@ html:not(.js) .back { height: auto; margin-top: 18px; }
 .deep-box { position: absolute; left: 50%; top: 50%; width: 100%; aspect-ratio: 1 / 0.55; transform: translate(-50%, -50%); }
 .deep-box img { display: block; width: 100%; height: 100%; } .deep-c { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
 .deep.on .deep-c { visibility: visible; } .deep.on img { visibility: hidden; }
-.deep.on .deep-box { cursor: grab; } .deep.held .deep-box { cursor: grabbing; } .deep.held { user-select: none; -webkit-user-select: none; }
+.turns.on .deep-box { cursor: grab; } .deep.held .deep-box { cursor: grabbing; } .deep.held { user-select: none; -webkit-user-select: none; }
+/* one very large picture, nearly as wide as the window; it leads to its project */
+.show-wide { position: relative; display: block; margin-inline: calc(clamp(10px, 1.6vw, 28px) - max(var(--side), (100vw - var(--wide)) / 2)); border-radius: calc(var(--fig-r) * 1.25); overflow: clip; background: #0b0b0d; }
+.show-wide > span:first-child { display: block; aspect-ratio: 16 / 9; max-height: 94svh; width: 100%; overflow: clip; border-radius: inherit; }
+.show-wide img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 66%; transition: transform 1400ms var(--out); }
+.show-on { position: absolute; right: clamp(12px, 1.9vw, 30px); top: clamp(12px, 1.9vw, 30px); display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: rgb(255 255 255 / 0.92); color: #0a0a0b; }
+.show-on svg { width: 19px; height: 19px; transition: transform 420ms var(--out); } .show-wide:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) { .show-wide:hover img { transform: scale(1.022); } .show-wide:hover .show-on svg { transform: translateX(3px); } }
 .show .reel-ui { margin-top: 14px; min-height: 38px; } .show .reel-n { margin: 0 8px 0 auto; }
 .turn { display: flex; align-items: center; gap: 14px; color: var(--soft); transition: opacity 320ms, visibility 0s; } .turn.away { opacity: 0; visibility: hidden; transition: opacity 240ms, visibility 0s 240ms; }
 .turn input { -webkit-appearance: none; appearance: none; width: 190px; height: 38px; margin: 0; background: none; cursor: grab; touch-action: none; } .turn input:active { cursor: grabbing; }
@@ -1086,6 +1093,7 @@ html.boxed { overflow: hidden; }
   .p-project .bar.gone, .p-about .bar.gone { transform: translateY(-102%); }
   .show-facts { grid-template-columns: 1fr 1fr; padding-right: 0; } .show-facts > :first-child { grid-column: 1 / -1; } .show .reel { --h: min(104vw, 62svh); --bleed: var(--side); } .show .reel-track { gap: 10px; }
   .show .slide { width: 86vw; aspect-ratio: auto; } .show .slide > img { position: relative; top: calc((100% - var(--tall, 100%)) / 2); height: var(--tall, 100%); object-position: var(--at, 50%) 50%; } .show .slide.deep { flex-basis: 100vw; margin-inline: calc(-1 * var(--side)); overflow: clip; } .show .slide.deep + .slide { margin-left: 4px; }
+  .show-wide { margin-inline: calc(10px - var(--side)); } .show-wide > span:first-child { aspect-ratio: 3 / 2; } .show-on { width: 34px; height: 34px; } .show-on svg { width: 15px; height: 15px; }
   .deep-box { width: calc(100vw * var(--fit, 1.2)); transform: translate(calc(var(--mid, 0%) - 50%), -50%); } .turn input { width: min(46vw, 210px); } .turn span { display: none; } .show-h { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 26px; } .show-top.head { padding-bottom: 30px; }
   .toc { top: calc(var(--bar) + 8px); z-index: 12; margin: 0 -6px 34px; transition: transform 420ms var(--out); }
   .bar-gone .toc { transform: translateY(calc(-1 * var(--bar))); }

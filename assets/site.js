@@ -393,16 +393,17 @@
   }
 
   /* ------------------------------------------------------------------------------------- a picture that is a solid thing (Frontier)
-     It can be turned all the way round: with the mouse on the picture itself, with a finger, the keys or the mouse on the slider under it. deep.js draws it from the real shapes of the product and from
-     renders out of 24 or 36 directions. While nobody holds it, it leans a little towards the pointer. With a mouse it is made ready when it comes near; everyone else keeps the flat picture until they turn it. */
+     It leans a little towards the pointer. One with a slider under it can also be turned all the way round: with the mouse on the picture itself, with a finger, the keys or the mouse on the slider. deep.js draws it
+     from the real shapes of the product and from renders out of several directions. With a mouse it is made ready when it comes near; everyone else keeps the flat picture until they turn it. */
   const landed = (f) => requestAnimationFrame(() => { const t = window.flight; if (t) t.finished.then(f, f); else f(); });          // nothing heavy while one page still turns into the next
   $$('.slide.deep').forEach((fig) => {
     const box = $('.deep-box', fig), plate = $('.deep-c', fig), knob = $('.turn input', fig.closest('.reel')), eager = mouse && !thrifty;
-    if (!('IntersectionObserver' in window) || !window.WebGL2RenderingContext) { knob.closest('.turn').remove(); return; }
+    if (!('IntersectionObserver' in window) || !window.WebGL2RenderingContext) { if (knob) knob.closest('.turn').remove(); return; }
+    if (!knob && !eager) return;
     const tx = { x: 0, v: 0, to: 0 }, ty = { x: 0, v: 0, to: 0 }, wrap = (v) => ((v + 180) % 360 + 360) % 360 - 180;
-    let yaw = 0, spin = 0, goal = null, held = false, px = 0, pt = 0, frame = 0, last = 0, seen = false, thing = null, making = null, at = null, cx = 0, cy = 0, fresh = true, sliding = false;
+    let yaw = 0, spin = 0, goal = null, held = false, px = 0, pt = 0, frame = 0, last = 0, seen = false, thing = null, making = null, at = null, cx = 0, cy = 0, fresh = true, sliding = false, slow = 0, was = 0;
     const spring = (s, h) => { s.v += ((s.to - s.x) * 38 - s.v * 11) * h; s.x += s.v * h; };
-    const paint = (fast) => { if (thing) thing.draw(tx.x, yaw + ty.x, fast); };
+    const paint = (fast, rests) => { if (thing) thing.draw(tx.x, yaw + ty.x, fast, rests); };
     const step = (now) => {
       frame = 0;
       let dt = Math.min(0.05, (now - last) / 1000 || 0.016);
@@ -411,10 +412,11 @@
         const h = Math.min(dt, 1 / 240); spring(tx, h); spring(ty, h);
         if (goal !== null) { yaw += (goal - yaw) * (1 - Math.exp(-14 * h)); spin = 0; if (Math.abs(goal - yaw) < 0.05) { yaw = goal; if (!sliding) goal = null; } } else if (!held && spin) { yaw += spin * h; spin *= Math.exp(-2.6 * h); if (Math.abs(spin) < 1.5) spin = 0; }
       }
+      const gap = now - was; was = now; slow = gap > 26 && gap < 400 ? slow + 1 : Math.max(0, slow - 0.4); if (slow > 7) { slow = 0; thing.lighter(); }          // seven late pictures: fewer points from now on
       const still = !held && !spin && (goal === null || goal === yaw) && [tx, ty].every((s) => Math.abs(s.to - s.x) < 0.004 && Math.abs(s.v) < 0.012);
       if (still) { tx.x = tx.to; ty.x = ty.to; tx.v = ty.v = 0; }
-      paint(Math.abs(spin) > 70 || (goal !== null && Math.abs(goal - yaw) > 12) || (held && Math.abs(pace) > 110));
-      if (!sliding) knob.value = Math.round(wrap(yaw));
+      paint(Math.abs(spin) > 70 || (goal !== null && Math.abs(goal - yaw) > 12) || (held && Math.abs(pace) > 110), still);
+      if (knob && !sliding) knob.value = Math.round(wrap(yaw));
       if (!still) wake();
     };
     let pace = 0;          // how fast the hand moves it, degrees per second
@@ -432,6 +434,7 @@
     sized.push((y) => { const b = box.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + y + b.height / 2; if (thing) { thing.fit(box.clientWidth); paint(); } });
 
     /* the mouse takes hold of the thing itself; a finger on the picture slides the row on, as everywhere */
+    if (knob) {
     const end = () => { if (!held) return; held = false; fig.classList.remove('held'); spin = calm || performance.now() - pt > 90 ? 0 : clamp(pace, -460, 460); pace = 0; aim(); wake(); };
     box.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.button) return; e.preventDefault(); all(); held = true; goal = null; spin = pace = 0; px = e.clientX; pt = performance.now(); try { box.setPointerCapture(e.pointerId); } catch {} fig.classList.add('held'); aim(); });
     box.addEventListener('pointermove', (e) => { if (!held) return; const now = performance.now(), d = (e.clientX - px) * 230 / box.clientWidth; yaw += d; pace = pace * 0.6 + d / Math.max(0.004, (now - pt) / 1000) * 0.4; px = e.clientX; pt = now; wake(); });
@@ -442,13 +445,14 @@
     knob.addEventListener('pointerdown', () => { sliding = true; spin = 0; seen = true; all().then(() => wake()); aim(); });
     knob.addEventListener('input', () => { const v = +knob.value, near = yaw + wrap(v - yaw); seen = true; goal = near; spin = 0; if (!thing) all().then(() => wake()); else { all(); wake(); } });
     for (const n of ['pointerup', 'pointercancel', 'change']) knob.addEventListener(n, () => { sliding = false; aim(); wake(); });
+    }
 
     addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; at = { x: e.clientX, y: e.clientY }; if (seen) aim(); }, { passive: true });
     root.addEventListener('pointerleave', () => { at = null; aim(); });
     doc.addEventListener('visibilitychange', wake);
     tied.push(() => { if (seen && at) aim(); });
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) { fresh = false; aim(); } }, { rootMargin: '-12% 0px' }).observe(box);
-    new IntersectionObserver(([e]) => { if (!thing) { if (e.isIntersecting && eager) opened(() => landed(() => make().then((t) => { if (t) t.beside(16); }))); } else if (e.isIntersecting) { thing.wake(); thing.beside(16); paint(); } else { yaw = 0; spin = 0; goal = null; knob.value = 0; paint(); thing.rest(); } }, { rootMargin: '90% 0px' }).observe(fig);
+    new IntersectionObserver(([e]) => { if (!thing) { if (e.isIntersecting && eager) opened(() => landed(() => make().then((t) => { if (t) t.beside(16); }))); } else if (e.isIntersecting) { thing.wake(); thing.beside(16); paint(); } else { yaw = 0; spin = 0; goal = null; if (knob) knob.value = 0; paint(); thing.rest(); } }, { rootMargin: '90% 0px' }).observe(fig);
   });
 
   /* ------------------------------------------------------------------------------------- films: silent loops, YouTube */
