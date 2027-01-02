@@ -584,7 +584,7 @@
       move(r, false, false);
     };
     doc.addEventListener('click', (e) => {
-      const z = e.target.closest('.zoom'), p = e.target.closest('img[data-full]') || (z && $('img[data-full]:not([hidden]), .board-in', z.parentElement)) || (hand && !e.target.closest('a, button, .box, .nds') && e.target.closest('.board-in[data-zoom]'));
+      const z = e.target.closest('.zoom'), p = e.target.closest('img[data-full]') || (z && $('img[data-full]:not([hidden]), .board-in', z.parentElement)) || (!e.target.closest(`a, button, .box, .nds${hand ? '' : ', details'}`) && e.target.closest('.board-in[data-zoom]'));
       if (!p || !pics.includes(p)) return;
       const part = hand && e.target.closest('.board-in summary');          // on a phone a part that opens is opened in the large view
       if (part) e.preventDefault();

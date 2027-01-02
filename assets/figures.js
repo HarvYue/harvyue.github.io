@@ -51,15 +51,15 @@ $$('[data-live="opens"]').forEach((box) => {
   let at = d.start || 0, now = layout(at), seen = false, move = 0, trip = 0, pause = 0, turn = 0;
 
   const draw = () => {
-    const L = now.g * 4.44, B = now.g * 2.67; svg.style.setProperty('--aw', now.g.toFixed(2));          // the head of an arrow goes with its line
+    const [L, B, C] = d.tip.map((v) => v * now.g); svg.style.setProperty('--aw', now.g.toFixed(2));          // the head of an arrow goes with its line: its length, half its width, the notch in its back
     for (const [k, [x, y, w, h, o, fs]] of Object.entries(now.n)) {
       const e = els[k], st = e.style; st.left = `${x / d.w * 100}%`; st.top = `${y / d.h * 100}%`; st.width = `${w / d.w * 100}%`; st.height = `${h / d.h * 100}%`; st.opacity = o.toFixed(3); st.setProperty('--fs', fs.toFixed(2)); e.classList.toggle('nd-off', o < 0.02);
     }
     for (const [k, [o, ...p]] of Object.entries(now.a)) {
-      const g = lines[k], n = p.length, dx = p[n - 2] - p[n - 4], dy = p[n - 1] - p[n - 3], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, X = p[n - 2], Y = p[n - 1], head = d.a[k].head, cut = head ? L - 1 : 0; g.setAttribute('opacity', o.toFixed(3)); if (o < 0.02) continue;
+      const g = lines[k], n = p.length, dx = p[n - 2] - p[n - 4], dy = p[n - 1] - p[n - 3], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, X = p[n - 2], Y = p[n - 1], head = d.a[k].head, cut = head ? L - C - 0.3 : 0; g.setAttribute('opacity', o.toFixed(3)); if (o < 0.02) continue;
       let way = `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`; for (let i = 2; i < n - 2; i += 2) way += `L${p[i].toFixed(1)} ${p[i + 1].toFixed(1)}`;
       g.firstChild.setAttribute('d', `${way}L${(X - ux * cut).toFixed(1)} ${(Y - uy * cut).toFixed(1)}`);
-      if (head) g.lastChild.setAttribute('d', `M${X.toFixed(1)} ${Y.toFixed(1)}L${(X - ux * L - uy * B).toFixed(1)} ${(Y - uy * L + ux * B).toFixed(1)}L${(X - ux * L + uy * B).toFixed(1)} ${(Y - uy * L - ux * B).toFixed(1)}Z`);
+      if (head) g.lastChild.setAttribute('d', `M${X.toFixed(1)} ${Y.toFixed(1)}L${(X - ux * L - uy * B).toFixed(1)} ${(Y - uy * L + ux * B).toFixed(1)}L${(X - ux * (L - C)).toFixed(1)} ${(Y - uy * (L - C)).toFixed(1)}L${(X - ux * L + uy * B).toFixed(1)} ${(Y - uy * L - ux * B).toFixed(1)}Z`);
     }
   };
 
