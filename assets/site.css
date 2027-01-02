@@ -235,6 +235,24 @@ a:hover .go { background: var(--ink); border-color: var(--ink); color: var(--on-
 ::view-transition-old(title), ::view-transition-new(title) { width: 100%; height: 100%; animation-duration: 180ms; }
 ::view-transition-group(bar), ::view-transition-group(fab) { z-index: 5; }
 ::view-transition-old(bar), ::view-transition-new(bar), ::view-transition-old(fab), ::view-transition-new(fab) { animation-duration: 240ms; }
+/* into a page that is black: the white card grows to the whole window and goes dark on the way, the light page round it goes dark with it, then the black page lights up. Never from white to black at once */
+.night[data-nav="open"]::view-transition { background: #000; }
+.night[data-nav="open"]::view-transition-group(*) { animation-duration: 980ms; animation-timing-function: cubic-bezier(0.55, 0, 0.12, 1); }
+.night[data-nav="open"]::view-transition-old(root) { animation: vt-off 720ms cubic-bezier(0.35, 0, 0.55, 1) both; mix-blend-mode: normal; }
+.night[data-nav="open"]::view-transition-new(root) { animation: vt-on 560ms ease-out 460ms both; mix-blend-mode: normal; }
+.night[data-nav="open"]::view-transition-image-pair(cover) { animation: vt-square 980ms cubic-bezier(0.55, 0, 0.12, 1) both; background: #000; }
+.night[data-nav="open"]::view-transition-old(cover) { animation: vt-dusk 700ms cubic-bezier(0.35, 0, 0.55, 1) both; }
+.night[data-nav="open"]::view-transition-new(cover) { animation: vt-on 620ms ease-out 500ms both; }
+.night[data-nav="open"]::view-transition-old(bar), .night[data-nav="open"]::view-transition-old(fab) { animation: vt-off 420ms ease-in both; }
+.night[data-nav="open"]::view-transition-new(bar), .night[data-nav="open"]::view-transition-new(fab) { animation: vt-on 480ms ease-out 480ms both; }
+@keyframes vt-dusk { to { filter: brightness(0); } }
+@keyframes vt-square { to { border-radius: 0; } }
+/* and out of a black page into a light one */
+[data-was="night"][data-nav="open"]::view-transition { background: #000; }
+[data-was="night"][data-nav="open"]::view-transition-old(root) { animation: vt-off 420ms ease-in both; mix-blend-mode: normal; }
+[data-was="night"][data-nav="open"]::view-transition-new(root) { animation: vt-on 760ms cubic-bezier(0.3, 0, 0.5, 1) 200ms both; mix-blend-mode: normal; }
+/* browsers that do not move the pages themselves: the page goes dark first (site.js) */
+.dusk::after { content: ""; position: fixed; inset: 0; z-index: 99; background: #000; pointer-events: none; animation: vt-on 360ms cubic-bezier(0.35, 0, 0.6, 1) both; }
 .leaving main { opacity: 0; transform: translateY(18vh); transition: opacity 260ms ease-in, transform 280ms cubic-bezier(0.45, 0, 0.7, 0.6); }
 .theming .bar, .theming .ask-fab { view-transition-name: none; }
 .theming::view-transition-old(root), .theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
@@ -681,13 +699,26 @@ html:not(.js) .back { height: auto; margin-top: 18px; }
 .show-h p { font-size: clamp(16px, 1.320vw, 19px); line-height: 1.6; color: #dcdde2; text-wrap: pretty; }
 .show-h ul { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 16px; font-size: 14px; color: var(--soft); }
 .show-go { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding-bottom: 3px; border-bottom: 1px solid rgb(255 255 255 / 0.32); font-size: 16px; transition: border-color 200ms, gap 320ms var(--out); } .show-go:hover { gap: 14px; border-color: #fff; } .show-go svg { width: 16px; height: 16px; }
-.show-row { display: grid; gap: 12px; } .show-row + .show-row { margin-top: 12px; }
-.show-pic { overflow: clip; background: #0b0b0d; } .show-pic > :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
-/* a picture that is also there as a solid thing (deep.js): the canvas takes the place of the flat one once it is ready */
-.deep { position: relative; overflow: visible; background: none; } .deep img { display: block; width: 100%; height: auto; }
-.deep-c { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
-.deep.on .deep-c { visibility: visible; } .deep.on > picture { visibility: hidden; }
-.show-row.n1 .show-pic > img { transition: transform 1600ms var(--out); } .show-row.n1 .show-pic.wait > img { transform: scale(1.04); }
+/* each product is a row to slide through: first the thing itself, which can be turned all the way round, then large pictures of it in use. They all are equally high; the next one looks in from the right */
+.show { overflow-x: clip; }
+.show .reel { --h: calc(min(var(--wide), 100vw - 2 * var(--side)) * 0.55); --bleed: max(var(--side), calc((100vw - var(--wide)) / 2)); }
+.show .reel-track { gap: 16px; margin-inline: calc(-1 * var(--bleed)); padding-inline: var(--bleed); scroll-padding-inline: var(--bleed); border-radius: 0; overscroll-behavior-x: contain; }
+.show .slide { flex: none; height: var(--h); aspect-ratio: var(--ar); border-radius: var(--fig-r); overflow: clip; background: #0b0b0d; }
+.show .slide > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.show .slide.deep { flex: 0 0 100%; aspect-ratio: auto; overflow: visible; background: none; border-radius: 0; }
+/* the product as a solid thing (deep.js): the canvas takes the place of the flat picture once it is ready */
+.deep-box { position: absolute; left: 50%; top: 50%; width: 100%; aspect-ratio: 1 / 0.55; transform: translate(-50%, -50%); }
+.deep-box img { display: block; width: 100%; height: 100%; } .deep-c { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; pointer-events: none; }
+.deep.on .deep-c { visibility: visible; } .deep.on img { visibility: hidden; }
+.deep.on .deep-box { cursor: grab; } .deep.held .deep-box { cursor: grabbing; } .deep.held { user-select: none; -webkit-user-select: none; }
+.show .reel-ui { margin-top: 14px; min-height: 38px; } .show .reel-n { margin: 0 8px 0 auto; }
+.turn { display: flex; align-items: center; gap: 14px; color: var(--soft); transition: opacity 320ms, visibility 0s; } .turn.away { opacity: 0; visibility: hidden; transition: opacity 240ms, visibility 0s 240ms; }
+.turn input { -webkit-appearance: none; appearance: none; width: 190px; height: 38px; margin: 0; background: none; cursor: grab; touch-action: none; } .turn input:active { cursor: grabbing; }
+.turn input::-webkit-slider-runnable-track { height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.55) 50%, rgb(255 255 255 / 0.08)); }
+.turn input::-moz-range-track { height: 1.5px; border-radius: 2px; background: linear-gradient(90deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.55) 50%, rgb(255 255 255 / 0.08)); }
+.turn input::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 22px; margin-top: -10.5px; border: 1.5px solid rgb(255 255 255 / 0.9); border-radius: 11px; background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 22' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m13 7.500-3.500 3.500 3.500 3.500M21 7.500l3.500 3.500-3.500 3.500'/%3E%3C/svg%3E") center / 31px 20px no-repeat; transition: background-color 200ms; }
+.turn input::-moz-range-thumb { width: 31px; height: 19px; border: 1.5px solid rgb(255 255 255 / 0.9); border-radius: 11px; background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 22' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m13 7.500-3.500 3.500 3.500 3.500M21 7.500l3.500 3.500-3.500 3.500'/%3E%3C/svg%3E") center / 31px 20px no-repeat; }
+.turn input:hover::-webkit-slider-thumb { background-color: #26262a; } .turn input:hover::-moz-range-thumb { background-color: #26262a; }
 .show .ends { margin-top: clamp(96px, 12vw, 170px); }
 .only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -1048,7 +1079,9 @@ html.boxed { overflow: hidden; }
   .body { display: block; margin-top: 30px; }
   /* the contents become a bar that stays on top and opens */
   .p-project .bar.gone, .p-about .bar.gone { transform: translateY(-102%); }
-  .show-facts { grid-template-columns: 1fr 1fr; padding-right: 0; } .show-facts > :first-child { grid-column: 1 / -1; } .show { overflow-x: clip; } .deep > picture { display: block; margin: -4% -13% -2%; } .show-h { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 26px; } .show-top.head { padding-bottom: 30px; }
+  .show-facts { grid-template-columns: 1fr 1fr; padding-right: 0; } .show-facts > :first-child { grid-column: 1 / -1; } .show .reel { --h: min(104vw, 62svh); --bleed: var(--side); } .show .reel-track { gap: 10px; }
+  .show .slide { width: 86vw; aspect-ratio: auto; } .show .slide > img { position: relative; top: calc((100% - var(--tall, 100%)) / 2); height: var(--tall, 100%); object-position: var(--at, 50%) 50%; } .show .slide.deep { flex-basis: 100vw; margin-inline: calc(-1 * var(--side)); overflow: clip; } .show .slide.deep + .slide { margin-left: 4px; }
+  .deep-box { width: calc(100vw * var(--fit, 1.2)); transform: translate(calc(var(--mid, 0%) - 50%), -50%); } .turn input { width: min(46vw, 210px); } .turn span { display: none; } .show-h { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 26px; } .show-top.head { padding-bottom: 30px; }
   .toc { top: calc(var(--bar) + 8px); z-index: 12; margin: 0 -6px 34px; transition: transform 420ms var(--out); }
   .bar-gone .toc { transform: translateY(calc(-1 * var(--bar))); }
   .toc-now { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 16px; border-radius: 23px; overflow: clip; background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); box-shadow: inset 0 1px 0 var(--glass-top), 0 0 0 1px var(--hair), 0 14px 30px -20px rgb(62 46 30 / 0.42); font-size: 15.500px; font-weight: 500; }

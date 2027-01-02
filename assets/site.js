@@ -393,42 +393,62 @@
   }
 
   /* ------------------------------------------------------------------------------------- a picture that is a solid thing (Frontier)
-     It turns towards the pointer as the badge does. deep.js draws it from the real shapes of the product and from renders out of seven directions: a tube turns as a tube, and the light runs over it.
-     With a mouse only. Everyone else keeps the flat picture, and so does everyone until the solid one is there. */
-  if (mouse && !calm && !thrifty && 'IntersectionObserver' in window && window.OffscreenCanvas) $$('.deep').forEach((fig) => {
-    const plate = $('.deep-c', fig), tx = { x: 0, v: 0, to: 0 }, ty = { x: 0, v: 0, to: 0 };
-    let frame = 0, last = 0, seen = false, thing = null, at = null, cx = 0, cy = 0, fresh = true;
+     It can be turned all the way round: with the mouse on the picture itself, with a finger, the keys or the mouse on the slider under it. deep.js draws it from the real shapes of the product and from
+     renders out of 24 or 36 directions. While nobody holds it, it leans a little towards the pointer. With a mouse it is made ready when it comes near; everyone else keeps the flat picture until they turn it. */
+  const landed = (f) => requestAnimationFrame(() => { const t = window.flight; if (t) t.finished.then(f, f); else f(); });          // nothing heavy while one page still turns into the next
+  $$('.slide.deep').forEach((fig) => {
+    const box = $('.deep-box', fig), plate = $('.deep-c', fig), knob = $('.turn input', fig.closest('.reel')), eager = mouse && !thrifty;
+    if (!('IntersectionObserver' in window) || !window.WebGL2RenderingContext) { knob.closest('.turn').remove(); return; }
+    const tx = { x: 0, v: 0, to: 0 }, ty = { x: 0, v: 0, to: 0 }, wrap = (v) => ((v + 180) % 360 + 360) % 360 - 180;
+    let yaw = 0, spin = 0, goal = null, held = false, px = 0, pt = 0, frame = 0, last = 0, seen = false, thing = null, making = null, at = null, cx = 0, cy = 0, fresh = true, sliding = false;
     const spring = (s, h) => { s.v += ((s.to - s.x) * 38 - s.v * 11) * h; s.x += s.v * h; };
-    const paint = () => thing.draw(tx.x, ty.x);
+    const paint = (fast) => { if (thing) thing.draw(tx.x, yaw + ty.x, fast); };
     const step = (now) => {
       frame = 0;
       let dt = Math.min(0.05, (now - last) / 1000 || 0.016);
       last = now;
-      for (; dt > 0; dt -= 1 / 240) { const h = Math.min(dt, 1 / 240); spring(tx, h); spring(ty, h); }
-      const still = [tx, ty].every((s) => Math.abs(s.to - s.x) < 0.004 && Math.abs(s.v) < 0.012);
+      for (; dt > 0; dt -= 1 / 240) {
+        const h = Math.min(dt, 1 / 240); spring(tx, h); spring(ty, h);
+        if (goal !== null) { yaw += (goal - yaw) * (1 - Math.exp(-14 * h)); spin = 0; if (Math.abs(goal - yaw) < 0.05) { yaw = goal; if (!sliding) goal = null; } } else if (!held && spin) { yaw += spin * h; spin *= Math.exp(-2.6 * h); if (Math.abs(spin) < 1.5) spin = 0; }
+      }
+      const still = !held && !spin && (goal === null || goal === yaw) && [tx, ty].every((s) => Math.abs(s.to - s.x) < 0.004 && Math.abs(s.v) < 0.012);
       if (still) { tx.x = tx.to; ty.x = ty.to; tx.v = ty.v = 0; }
-      paint();
+      paint(Math.abs(spin) > 70 || (goal !== null && Math.abs(goal - yaw) > 12) || (held && Math.abs(pace) > 110));
+      if (!sliding) knob.value = Math.round(wrap(yaw));
       if (!still) wake();
     };
+    let pace = 0;          // how fast the hand moves it, degrees per second
     const wake = () => { if (frame || !thing || !seen || doc.hidden) return; if (performance.now() - last > 120) last = performance.now() - 16; frame = requestAnimationFrame(step); };
-    const aim = () => { ty.to = at ? clamp((at.x - cx) / innerWidth, -0.5, 0.5) * 36 : 0; tx.to = at ? clamp((at.y - cy + scrollY) / innerHeight, -0.5, 0.5) * 13 * (1 - Math.abs(ty.to) / 26) : 0; wake(); };
-    sized.push((y) => { const b = fig.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + y + b.height / 2; if (thing) { thing.fit(fig.clientWidth); paint(); } });
-    addEventListener('pointermove', (e) => { at = { x: e.clientX, y: e.clientY }; if (seen) aim(); }, { passive: true });
+    const aim = () => {
+      const on = at && !held && !calm && !sliding; ty.to = on ? clamp((at.x - cx) / innerWidth, -0.5, 0.5) * 32 : 0; tx.to = on ? clamp((at.y - cy + scrollY) / innerHeight, -0.5, 0.5) * 9 * (1 - Math.abs(ty.to) / 26) : 0; wake();
+    };
+    const make = () => (making = making || import(plate.dataset.src).then((m) => m.solid(plate, JSON.parse(plate.dataset.set), box.clientWidth, () => { if (!frame) paint(); })).then((t) => {
+      if (!t) throw new Error('solid');
+      plate.addEventListener('gone', () => { thing = null; fig.classList.remove('on'); });
+      thing = t; if (fresh && eager && !calm) { ty.x = -14; tx.x = 3; }          // when it is first seen it turns to the front
+      t.fit(box.clientWidth); paint(); fig.classList.add('on'); measure(); aim(); return t;
+    }).catch(() => { making = null; return null; }));
+    const all = () => make().then((t) => { if (t) t.around(); });
+    sized.push((y) => { const b = box.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + y + b.height / 2; if (thing) { thing.fit(box.clientWidth); paint(); } });
+
+    /* the mouse takes hold of the thing itself; a finger on the picture slides the row on, as everywhere */
+    const end = () => { if (!held) return; held = false; fig.classList.remove('held'); spin = calm || performance.now() - pt > 90 ? 0 : clamp(pace, -460, 460); pace = 0; aim(); wake(); };
+    box.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.button) return; e.preventDefault(); all(); held = true; goal = null; spin = pace = 0; px = e.clientX; pt = performance.now(); try { box.setPointerCapture(e.pointerId); } catch {} fig.classList.add('held'); aim(); });
+    box.addEventListener('pointermove', (e) => { if (!held) return; const now = performance.now(), d = (e.clientX - px) * 230 / box.clientWidth; yaw += d; pace = pace * 0.6 + d / Math.max(0.004, (now - pt) / 1000) * 0.4; px = e.clientX; pt = now; wake(); });
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(n, end);
+    box.addEventListener('dragstart', (e) => e.preventDefault());
+    if (eager) box.addEventListener('pointerenter', all, { once: true });
+    /* the slider: finger, mouse or keys */
+    knob.addEventListener('pointerdown', () => { sliding = true; spin = 0; seen = true; all().then(() => wake()); aim(); });
+    knob.addEventListener('input', () => { const v = +knob.value, near = yaw + wrap(v - yaw); seen = true; goal = near; spin = 0; if (!thing) all().then(() => wake()); else { all(); wake(); } });
+    for (const n of ['pointerup', 'pointercancel', 'change']) knob.addEventListener(n, () => { sliding = false; aim(); wake(); });
+
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; at = { x: e.clientX, y: e.clientY }; if (seen) aim(); }, { passive: true });
     root.addEventListener('pointerleave', () => { at = null; aim(); });
     doc.addEventListener('visibilitychange', wake);
     tied.push(() => { if (seen && at) aim(); });
-    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) { fresh = false; aim(); } }, { rootMargin: '-12% 0px' }).observe(fig);
-    const near = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      near.disconnect();
-      opened(() => import(plate.dataset.src).then((m) => m.solid(plate, JSON.parse(plate.dataset.set), fig.clientWidth)).then((t) => {
-        if (!t) return;
-        plate.addEventListener('gone', () => { thing = null; fig.classList.remove('on'); });
-        thing = t; if (fresh) { ty.x = -19; tx.x = 4; }          // when it is first seen it turns to the front
-        t.fit(fig.clientWidth); paint(); fig.classList.add('on'); measure(); aim(); t.more(() => { if (thing) paint(); });
-      }).catch(() => {}));
-    }, { rootMargin: '90% 0px' });
-    near.observe(fig);
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) { fresh = false; aim(); } }, { rootMargin: '-12% 0px' }).observe(box);
+    new IntersectionObserver(([e]) => { if (!thing) { if (e.isIntersecting && eager) opened(() => landed(() => make().then((t) => { if (t) t.beside(16); }))); } else if (e.isIntersecting) { thing.wake(); thing.beside(16); paint(); } else { yaw = 0; spin = 0; goal = null; knob.value = 0; paint(); thing.rest(); } }, { rootMargin: '90% 0px' }).observe(fig);
   });
 
   /* ------------------------------------------------------------------------------------- films: silent loops, YouTube */
@@ -452,7 +472,7 @@
 
   /* ------------------------------------------------------------------------------------------ rows of pictures to swipe */
   $$('.reel').forEach((r) => {
-    const track = $('.reel-track', r), slides = $$('.slide', r), n = $('.reel-n b', r), [back, on] = $$('[data-step]', r);
+    const track = $('.reel-track', r), slides = $$('.slide', r), n = $('.reel-n b', r), turn = $('.turn', r), [back, on] = $$('[data-step]', r);
     const spot = (i) => slides[i].offsetLeft - slides[0].offsetLeft;
     let at = 0, frame = 0;
     const see = () => {
@@ -462,6 +482,7 @@
       n.textContent = at + 1;
       back.disabled = at === 0;
       on.disabled = at === slides.length - 1;
+      if (turn) turn.classList.toggle('away', at !== 0);
     };
     track.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(see); }, { passive: true });
     [back, on].forEach((b) => b.addEventListener('click', () => track.scrollTo({ left: spot(clamp(at + +b.dataset.step, 0, slides.length - 1)), behavior: calm ? 'auto' : 'smooth' })));
@@ -644,7 +665,14 @@
     if (able || calm) { go(); return; }
     root.classList.add('leaving'); setTimeout(go, 270);
   }));
-  addEventListener('pageshow', () => root.classList.remove('leaving'));
+  addEventListener('pageshow', () => root.classList.remove('leaving', 'dusk'));
+  /* from a light page into a black one the light goes down first; browsers with their own passages do that by themselves (site.css) */
+  const nights = (doc.body.dataset.night || '').split(' '), passes = 'onpagereveal' in window && 'CSSViewTransitionRule' in window && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (!passes && !calm && !root.classList.contains('night')) doc.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || !nights.includes(a.pathname)) return;
+    e.preventDefault(); root.classList.add('dusk'); setTimeout(() => { location.href = a.href; }, 350);
+  });
   addEventListener('hashchange', () => { root.dataset.walked = '1'; });
   if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) {
     const had = { [location.pathname]: 1 };          // an ordinary request fills the store of the browser: when the link is followed the page is there at once
@@ -671,13 +699,15 @@
   const hash = () => { if (location.hash === '#ask') enter(fab); };
   addEventListener('hashchange', hash);
   opened(hash);
-  /* the button in the corner stays out of the way where the same door is already in view */
-  const lineIn = $('.ask-line');
-  if (lineIn && fab && 'IntersectionObserver' in window) {
+  /* the button in the corner stays out of the way where the same door is already in view, and while the buttons of a row of pictures pass under it */
+  const lineIn = $('.ask-line'), rows = $$('.reel-ui');
+  if ((lineIn || rows.length) && fab && 'IntersectionObserver' in window) {
     const inView = new Set();
-    const io = new IntersectionObserver((all) => { all.forEach((e) => { if (e.isIntersecting) inView.add(e.target); else inView.delete(e.target); }); fab.classList.toggle('away', inView.size > 0); });
-    fab.classList.add('away');
+    const see = (all) => { all.forEach((e) => { if (e.isIntersecting) inView.add(e.target); else inView.delete(e.target); }); fab.classList.toggle('away', inView.size > 0); };
+    const io = new IntersectionObserver(see), low = new IntersectionObserver(see, { rootMargin: '-88% 0px 0px 0px' });
+    if (lineIn) fab.classList.add('away');
     $$('.ask-line').forEach((l) => io.observe(l));
+    rows.forEach((l) => low.observe(l));
   }
 
   measure();
