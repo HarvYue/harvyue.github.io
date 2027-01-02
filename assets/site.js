@@ -244,6 +244,7 @@
      It falls into place on its strap, leans toward the pointer and turns over when you drag it or press its button. All of it
      moves on springs, and what the plastic reflects follows (badge.js). At rest nothing is drawn. */
   const tag = $('.tag');
+  let badge = null;          // what About, opened in place, may ask of it
   if (tag) {
     const swing = $('.tag-swing', tag), hang = $('.tag-hang', tag), card = $('.tag-card', tag), strap = $('canvas.clasp', tag), front = $('.front', card), back = $('.back', card), skin = $('.skin', card);
     const fresh = !root.classList.contains('no-intro') && !calm;
@@ -252,6 +253,7 @@
     const spring = (s, k, c, dt) => { s.v += ((s.to - s.x) * k - s.v * c) * dt; s.x += s.v * dt; };
     let hold = null, side = -1, follow = null, frame = 0, last = 0, seen = true, touched = false, over = false, shine = null, metal = null, tall = 0, edge = 0, up = 0;
     const upSide = () => (Math.cos(turnY.to * Math.PI / 180) >= 0 ? 0 : 1);
+    let flip = 0, then = null;          // flip: the clasp does not notice when both sides change places. then: what waits until the turn has come round
 
     const paint = () => {
       const y = turnY.x + tiltY.x, f = Math.cos(y * Math.PI / 180) >= 0 ? 0 : 1;
@@ -265,7 +267,7 @@
         follow = null;
       }
       if (shine) shine.draw(tiltX.x, y, f);
-      if (metal) { strap.style.transform = move; metal.draw(tiltX.x, y, lag.x, down, edge, up); }
+      if (metal) { strap.style.transform = move; metal.draw(tiltX.x, y + flip, lag.x, down, edge, up); }
     };
     const sides = () => { const s = upSide(); front.inert = s === 1; back.inert = s === 0; };
 
@@ -281,6 +283,8 @@
         if (!hold || !hold.moved) spring(turnY, 58, 9.2, h);
       }
       paint();
+      if (then && round()) { const f = then; then = null; f(); }
+      if (me.on) go();
       if (!all.every((s) => Math.abs(s.to - s.x) < 0.004 && Math.abs(s.v) < 0.012) && seen && !doc.hidden) wake();
     };
     const wake = () => { if (!frame && !over) { if (performance.now() - last > 120) last = performance.now() - 16; frame = requestAnimationFrame(step); } };
@@ -296,6 +300,103 @@
       follow = () => $('[data-turn]', to > 0 ? back : front).focus({ preventScroll: true });
       turn(to);
     }));
+
+    /* on About both sides are alike, a photo and the name (.is-me). The side that is away gets the photo of the section you come to, then the badge turns over:
+       once for every change, down the page one way, up the other. Who rushes past several sections gets one turn, straight to the right photo */
+    const faces = [front, back], pics = [{}, {}];
+    const me = { on: !!tag.dataset.photos, list: JSON.parse(tag.dataset.photos || '[]'), has: tag.dataset.photos ? [0, 0] : [-1, -1], ask: [0, 0], n: 0, want: 0, done: 0, busy: false, sticks: false, marks: [], tall: 1, end: 1e9, pace: 0, at: 0, rest: 0 };
+    const round = () => !(hold && hold.moved) && Math.abs(turnY.to - turnY.x) < 42;          // the other side is away: nobody sees what happens to it
+    const when = (f) => { if (round()) f(); else { then = f; wake(); } };
+    const load = (k, s = 0) => { const im = pics[s][k] || (pics[s][k] = Object.assign(new Image(), { alt: '', decoding: 'sync', fetchPriority: 'high', src: me.list[k][1] })); return im.decode().then(() => im, () => im); };
+    /* side s shows photo k. Resolves once it is there, ready to be drawn; false when it does not come, then the one before stays */
+    const dress = (s, k, soft) => {
+      const n = ++me.ask[s];
+      return load(k, s).then((im) => {
+        if (!im.naturalWidth) { delete pics[s][k]; return false; }
+        if (n !== me.ask[s]) return true;
+        const box = $('.face-me .face-photo', faces[s]), old = box.lastElementChild;
+        me.has[s] = k; faces[s].classList.add('is-me');
+        if (soft && old && old !== im) { box.append(im); im.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease' }).finished.then(() => { if (im.parentNode === box) box.replaceChildren(im); }, () => {}); } else box.replaceChildren(im);
+        return true;
+      });
+    };
+    const go = () => {
+      if (me.busy || me.want === me.done || me.pace > 0.9 || !round()) return;
+      const k = me.want, s = 1 - upSide(), way = k > me.done ? 180 : -180, n = me.n;
+      if (calm) { me.done = k; dress(1 - s, k, true); return; }
+      if (me.has[1 - s] === k) { me.done = k; return; }          // somebody has turned it over by hand, and it is up already
+      me.busy = true;
+      dress(s, k).then((there) => {
+        if (n !== me.n) return;
+        me.busy = false;
+        if (!there) me.done = k; else if (k === me.want && round() && upSide() !== s) { me.done = k; turn(way); } else { wake(); go(); }
+      });
+    };
+    /* which section you are at: the last one whose heading has come up to 40 % of the window (at the middle a short section would lose its photo while you still
+       read it). On the way back it holds on a little longer */
+    const look = (y) => {
+      const last = me.list.length - 1, line = y + me.tall * 0.4;
+      let k = me.want;
+      if (!me.sticks) return 0;
+      while (k < last && me.marks[k + 1] <= line) k += 1;
+      while (k > 0 && me.marks[k] > line + me.tall * 0.05) k -= 1;
+      return y + me.tall > me.end - 4 && me.marks[last] < me.end ? last : k;
+    };
+    sized.push((y) => {
+      if (!me.on) return;
+      me.tall = innerHeight; me.end = root.scrollHeight; me.sticks = getComputedStyle(tag).position === 'sticky';          // on a phone it stays at the top, with the first photo
+      me.marks = me.list.map(([id]) => { const part = id && doc.getElementById(id), h = part && $('h2', part); return h ? topOf(part, y) + h.offsetTop - part.offsetTop : id ? 1e9 : 0; });
+    });
+    tied.push((y, d) => {
+      if (!me.on) return;
+      const now = performance.now();
+      me.pace += (Math.abs(d) / clamp(now - me.at, 8, 60) - me.pace) * 0.5; me.at = now;          // px in a thousandth of a second
+      me.want = look(y);
+      if (me.want === me.done) return;
+      clearTimeout(me.rest); me.rest = setTimeout(() => { me.pace = 0; go(); }, 110);
+      go();
+    });
+    badge = {
+      /* page: the one of About, just fetched. Its photos do not come before they are wanted */
+      take: (page) => { const from = $('.tag', page); me.list = JSON.parse(from.dataset.photos); $$('.face-me', from).forEach((el, i) => { const mine = el.cloneNode(true); $$('.face-photo img', mine).forEach((im) => im.remove()); faces[i].append(doc.importNode(mine, true)); }); },
+      near: () => { if (me.list.length) load(0, 1 - upSide()); },
+      about: (on) => {
+        const n = ++me.n, mine = (f) => (x) => { if (n === me.n) f(x); };
+        me.on = on; me.want = me.done = 0; me.pace = 0; me.busy = on; clearTimeout(me.rest);
+        if (calm) {
+          turnY.x = turnY.to = turnY.v = 0; sides(); paint();
+          if (on) { me.busy = false; dress(0, 0).then(() => { $('.face-me', front).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: 'ease' }); dress(1, 1); }); } else { me.ask[0] += 1; me.ask[1] += 1; faces.forEach((f) => f.classList.remove('is-me')); }
+          return;
+        }
+        if (on) {
+          when(mine(() => {
+            const s = 1 - upSide();
+            dress(s, 0).then(mine((there) => when(mine(() => {
+              me.busy = false; if (!there) return;
+              if (upSide() !== s) turn(180);
+              then = mine(() => {          // the news is away now, and nobody can turn it back up
+                const t = 1 - upSide();
+                if (!me.busy) dress(t, 0).then(mine(() => { if (!me.busy && round() && upSide() !== t) dress(t, 1); }));
+                later(() => me.list.forEach((_, k) => load(k, k % 2)));
+              });
+            }))));
+          }));
+          return;
+        }
+        const home = mine(() => { front.classList.remove('is-me'); measure(); if (upSide()) turn(-180); then = mine(() => back.classList.remove('is-me')); });
+        when(mine(() => {
+          me.ask[0] += 1; me.ask[1] += 1;
+          if (upSide() || !front.classList.contains('is-me')) { home(); return; }
+          /* the news belongs to the front, and the front is up: both sides change places without anybody seeing it, then it can turn */
+          dress(1, me.has[0]).then(mine(() => when(mine(() => { if (!upSide()) { turnY.x += 180; turnY.to += 180; flip ^= 180; sides(); paint(); } home(); }))));
+        }));
+      },
+    };
+    if (me.on) {          // About, opened by itself: the other photos come when everything else is there
+      faces.forEach((f, s) => { pics[s][0] = $('.face-me .face-photo img', f); });
+      const next = () => later(() => { if (!me.busy && me.has[1] === 0 && !upSide() && round()) dress(1, 1); });
+      opened(() => { if (doc.readyState === 'complete') next(); else addEventListener('load', next, { once: true }); });
+    }
 
     /* the plastic: only what is seen is worth a shader, so it comes once the page stands */
     if (!hand) opened(() => requestAnimationFrame(() => setTimeout(() => import(skin.dataset.src).then((m) => {
@@ -316,16 +417,16 @@
     const rolls = $$('.roll', tag).map((r) => {
       const b = $('b', r.nextElementSibling), n = r.firstElementChild.children.length, o = { el: r, n, until: 0, on: false };
       const see = () => { const far = r.scrollHeight - r.clientHeight; b.style.transform = `translateY(${far > 0 ? (r.scrollTop / far * (1 / o.part - 1) * 100).toFixed(1) : 0}%)`; };
-      sized.push(() => { o.part = clamp(r.clientHeight / Math.max(1, r.scrollHeight), 0.12, 1); b.style.setProperty('--part', `${o.part * 100}%`); see(); });
+      sized.push(() => { if (!r.clientHeight) return; o.part = clamp(r.clientHeight / Math.max(1, r.scrollHeight), 0.12, 1); b.style.setProperty('--part', `${o.part * 100}%`); see(); });
       r.addEventListener('scroll', see, { passive: true });
       r.addEventListener('pointerenter', () => { o.on = true; });
       r.addEventListener('pointerleave', () => { o.on = false; });
       ['wheel', 'touchstart', 'focusin'].forEach((t) => r.addEventListener(t, () => { o.until = performance.now() + 14000; }, { passive: true }));
       return o;
     });
-    if (!calm) setInterval(() => {
+    if (!calm && rolls.length) setInterval(() => {
       const o = rolls[0], r = o.el;
-      if (!seen || o.on || over || hold || doc.hidden || upSide() || performance.now() < o.until || r.contains(doc.activeElement)) return;
+      if (me.on || !seen || o.on || over || hold || doc.hidden || upSide() || performance.now() < o.until || r.contains(doc.activeElement)) return;
       const next = (Math.round(r.scrollTop / r.clientHeight) + 1) % o.n;
       r.scrollTo({ top: next * r.clientHeight, behavior: next ? 'smooth' : 'instant' });
     }, 4800);
@@ -360,7 +461,7 @@
         turnY.to = base + clamp(Math.round((aim - base) / 180) * 180, -180, 180);
         turnY.v = h.v * 420;
         sides();
-      } else if (e.type === 'pointerup' && upSide() === 0 && !h.over.closest('button, a')) turn(e.clientX < card.getBoundingClientRect().left + card.offsetWidth / 2 ? -180 : 180);
+      } else if (e.type === 'pointerup' && (me.on || upSide() === 0) && !h.over.closest('button, a')) turn(e.clientX < card.getBoundingClientRect().left + card.offsetWidth / 2 ? -180 : 180);
       wake();
     };
     addEventListener('pointerup', drop);
@@ -384,7 +485,7 @@
     doc.addEventListener('visibilitychange', wake);
     doc.addEventListener('ask', (e) => { over = e.detail; if (!over) wake(); });
     /* once, a short look at the other side, so that you know there is one */
-    if (fresh) opened(() => setTimeout(() => { if (!touched && upSide() === 0 && seen && !over) { turnY.v += 380; sway.v += 8; wake(); } }, 3600));
+    if (fresh) opened(() => setTimeout(() => { if (!touched && !me.on && upSide() === 0 && seen && !over) { turnY.v += 380; sway.v += 8; wake(); } }, 3600));
     /* a link to #news turns it over */
     const asked = () => { if (location.hash === '#news' && upSide() === 0) turn(180); };
     addEventListener('hashchange', asked);
@@ -621,14 +722,14 @@
     let me = null, coming = null, at = 'home', homeY = 0, turnNo = 0;
     const get = () => (coming = coming || fetch('/about/').then((r) => { if (!r.ok) throw new Error('about'); return r.text(); }).then((t) => {
       const page = new DOMParser().parseFromString(t, 'text/html');
-      names.about = page.title; me = doc.importNode($('.open-text', page), true);
+      names.about = page.title; me = doc.importNode($('.open-text', page), true); if (badge) badge.take(page);
     }).catch((e) => { coming = null; throw e; }));
     const put = (to, y) => {
       const old = at === 'home' ? beside : me, now = to === 'home' ? beside : me;
       at = to; old.replaceWith(now); doc.body.classList.remove('p-home', 'p-about'); doc.body.classList.add(`p-${to}`); doc.title = names[to];
       if (to === 'about') link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
       if (local) { bar.classList.remove('on-page'); site.inert = false; local.inert = true; }
-      scrollTo({ top: y, behavior: 'instant' }); lastY = y; measure();
+      scrollTo({ top: y, behavior: 'instant' }); lastY = y; if (badge) badge.about(to === 'about'); measure();
       if (to === 'about' && !now.dataset.seen) { now.dataset.seen = '1'; rise($$('[data-up]', now)); enlarge(); }
       if (!calm) [...(to === 'home' ? now : $('.me', now)).children].forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 640, delay: 45 * i, easing: SOFT, fill: 'backwards' }));
     };
@@ -640,7 +741,12 @@
       return Promise.all([to === 'about' ? get() : 0, out && out.finished]).then(() => {
         if (n !== turnNo) { if (out) out.cancel(); return; }
         if (push) history.pushState({}, '', to === 'about' ? '/about/' : `/${hash}`);
-        if (far && doc.startViewTransition && !calm) doc.startViewTransition(() => put(to, y)); else put(to, y);
+        if (far && doc.startViewTransition && !calm) {
+          const r = tag && tag.getBoundingClientRect(), stays = r && r.bottom > 0 && r.top < innerHeight;          // the page changes under the badge
+          if (stays) { root.dataset.nav = 'here'; tag.style.viewTransitionName = 'tag'; }
+          const t = doc.startViewTransition(() => put(to, y));
+          if (stays) t.finished.finally(() => { delete root.dataset.nav; tag.style.viewTransitionName = ''; });
+        } else put(to, y);
         if (out) out.cancel();
       }).catch(() => { location.href = to === 'about' ? '/about/' : `/${hash}`; });
     };
@@ -650,8 +756,8 @@
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || a.getAttribute('href')[0] === '#') return;
       if (a.pathname === '/about/') { e.preventDefault(); if (at === 'about') to(''); else show('about', true); } else if (a.pathname === '/' && at === 'about') { e.preventDefault(); show('home', true, a.hash).then(() => { if (a.hash) requestAnimationFrame(() => to(a.hash)); }); }
     });
-    addEventListener('popstate', () => { const want = location.pathname === '/about/' ? 'about' : 'home'; if (want !== at) show(want, false); });
-    if (link) link.addEventListener('pointerenter', () => { get().catch(() => {}); }, { once: true });
+    addEventListener('popstate', () => { const want = location.pathname === '/about/' ? 'about' : 'home'; if (want !== at) show(want, false); else turnNo += 1; });          // the last: what was on its way is not wanted any more
+    if (link) link.addEventListener('pointerenter', () => { get().then(() => { if (badge) badge.near(); }).catch(() => {}); }, { once: true });
     opened(() => setTimeout(() => later(() => { get().catch(() => {}); }), 2500));
   }
 

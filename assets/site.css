@@ -227,6 +227,7 @@ a:hover .go { background: var(--ink); border-color: var(--ink); color: var(--on-
 @keyframes vt-under { from { opacity: 0.72; transform: scale(0.985); } }
 [data-nav="stay"]::view-transition-group(tag) { z-index: 4; } [data-nav="stay"]::view-transition-group(ground) { z-index: -1; }
 [data-nav="stay"]::view-transition-new(root) { animation-name: vt-rise; }
+[data-nav="here"]::view-transition-group(tag), [data-nav="here"]::view-transition-new(tag) { animation: none; } [data-nav="here"]::view-transition-old(tag) { display: none; }          /* About and the homepage in place: the badge itself goes on moving */
 ::view-transition-group(cover) { z-index: 2; }
 ::view-transition-image-pair(cover) { overflow: clip; border-radius: 16px; }
 ::view-transition-old(cover), ::view-transition-new(cover) { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: normal; }
@@ -322,6 +323,14 @@ a:hover .go { background: var(--ink); border-color: var(--ink); color: var(--on-
 /* ---- About beside the badge */
 .p-about .down, .p-about #work { display: none; }
 .p-about .open-text { align-self: start; padding: 0 0 72px; }
+/* there the badge hangs further from the words. --room: how much wider the gap becomes. --aside: as far of it as the badge moves to the right, the rest the words give */
+.tag { transition: transform 900ms var(--out); }
+@media (min-width: 961px) {
+  .open-in { --room: clamp(48px, 5.4vw, 84px); --aside: min(var(--room), max(0px, (100vw - var(--max)) / 2 - var(--side)) + 3.700vw); }
+  .p-about .tag { transform: translateX(var(--aside)); }
+  .p-about .open-text { padding-right: calc(var(--room) - var(--aside)); }
+}
+@media (min-width: 961px) and (max-width: 1180px) { .open-in { --room: 4.600vw; --aside: 1.500vw; } .p-about :is(.study li, .honours > li) { grid-template-columns: 132px minmax(0, 1fr); column-gap: 18px; } }
 .me { display: grid; align-content: center; min-height: max(100svh, 620px); padding: calc(var(--bar) + 24px) 0 44px; }
 .me > h1 { font-weight: 600; } .me .say { font-size: clamp(21px, 1.900vw, 26px); line-height: 1.32; letter-spacing: -0.022em; }
 .me .intro { max-width: 40em; margin-top: 18px; font-size: clamp(16px, 1.260vw, 17.500px); line-height: 1.6; } .me .open-do { margin-top: 26px; }
@@ -375,9 +384,9 @@ canvas.clasp { visibility: hidden; will-change: transform; }
 }
 .face { display: flex; flex-direction: column; padding: calc(var(--u) * 12.500) calc(var(--u) * 5.200) calc(var(--u) * 5.200); -webkit-backface-visibility: hidden; backface-visibility: hidden; font-size: calc(var(--u) * 3.900); line-height: 1.35; }
 .face::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(158deg, rgb(255 255 255 / 0.80), rgb(255 255 255 / 0.66) 34%, rgb(255 255 255 / 0.74) 66%, rgb(255 255 255 / 0.86)); }
-.back::before { background: linear-gradient(158deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.87) 34%, rgb(255 255 255 / 0.89) 66%, rgb(255 255 255 / 0.95)); }
+.back:not(.is-me)::before { background: linear-gradient(158deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.87) 34%, rgb(255 255 255 / 0.89) 66%, rgb(255 255 255 / 0.95)); }
 [data-theme="dark"] .face::before { background: linear-gradient(158deg, rgb(52 55 64 / 0.72), rgb(34 36 43 / 0.62) 34%, rgb(38 40 48 / 0.66) 66%, rgb(54 57 66 / 0.74)); }
-[data-theme="dark"] .back::before { background: linear-gradient(158deg, rgb(44 47 55 / 0.92), rgb(30 32 38 / 0.88) 34%, rgb(32 34 41 / 0.88) 66%, rgb(46 49 57 / 0.93)); }
+[data-theme="dark"] .back:not(.is-me)::before { background: linear-gradient(158deg, rgb(44 47 55 / 0.92), rgb(30 32 38 / 0.88) 34%, rgb(32 34 41 / 0.88) 66%, rgb(46 49 57 / 0.93)); }
 /* its edge, wherever badge.js cannot draw one */
 .tag:not(.glossy) .face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.96), inset 0 0 0 2px rgb(60 58 56 / 0.12), inset 0 1.500px 5px 1px rgb(255 255 255 / 0.8); }
 [data-theme="dark"] .tag:not(.glossy) .face::after { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.36); }
@@ -397,6 +406,14 @@ canvas.clasp { visibility: hidden; will-change: transform; }
 .face-who { padding: calc(var(--u) * 4) calc(var(--u) * 1.200) calc(var(--u) * 3.200); color: var(--b-soft); }
 .face-who > * { display: block; }
 .face-who b { margin-bottom: calc(var(--u) * 0.800); font-size: calc(var(--u) * 7.400); font-weight: 600; line-height: 1.1; letter-spacing: -0.035em; color: var(--b-ink); }
+/* on About both sides are alike: a larger photo and the name, no news. site.js puts in the photo of the section you read and turns the badge over */
+.face-me { display: none; }
+.is-me > .face-me { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.is-me > :not(.slot, .face-me) { display: none; }
+.face-me .face-photo { position: relative; }
+.face-me .face-photo img { object-position: 50%; }
+.face-me .face-photo img + img { position: absolute; inset: 0; }
+.face-me .face-who { padding: calc(var(--u) * 4.600) calc(var(--u) * 1.200) calc(var(--u) * 1.300); }
 .face-who b span { margin-left: calc(var(--u) * 0.600); font-size: calc(var(--u) * 4.200); font-weight: 400; letter-spacing: 0.03em; color: var(--b-soft); }
 
 /* the news. On the front one at a time, on the back all of them. Both are ordinary lists that scroll under the wheel */
@@ -429,7 +446,7 @@ html:not(.js) .tag { height: auto; padding: calc(var(--drop) + 20px) 0 60px; }
 html:not(.js) :is(.tag-swing, .tag-hang, .tag-card) { position: static; height: auto; }
 html:not(.js) :is(.rim, .skin, .clasp, .roll-bar, .over, .ask-line, .nav-ask) { display: none; }
 html:not(.js) .face { position: relative; transform: none; height: var(--h); }
-html:not(.js) .back { height: auto; margin-top: 18px; }
+html:not(.js) .back { height: auto; margin-top: 18px; } html:not(.js) .back.is-me { display: none; }
 
 /* -------------------------------------------------------------------------------------------------------- homepage: works */
 /* One row each. The side is a line of time: the year, then the number and the titles, all of which go with their row. The row
@@ -1175,6 +1192,12 @@ html.boxed { overflow: hidden; }
   .facts, .facts.n5, .facts.n6 { gap: 16px 18px; }
   .site nav { gap: 18px; }
 }
+/* About in a low window: the badge comes down as far as the Ask button, which then keeps to its corner */
+@media (min-width: 961px) and (max-height: 860px) {
+  .p-about .ask-fab { width: 50px; height: 50px; padding: 0; justify-content: center; border-radius: 50%; }
+  .p-about .ask-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .p-about .ask-fab .spark { width: 21px; height: 21px; }
+}
 /* phones and tablets (.by-hand, set in the head of each page): nothing is worked out picture by picture. The ground is a picture, then a small film of itself
    (build/covers/ground-films.py); the clasp is a picture; no ring turns, and only the bar at the top is see-through */
 .by-hand .open::before { background: #f7f7f7 url(/assets/ground-phone.webp) 50% 0 / cover no-repeat; }
@@ -1186,7 +1209,7 @@ html.boxed { overflow: hidden; }
 .by-hand .tag { clip-path: inset(var(--bar) -50vw -50vh); }          /* the strap comes out from under the bar */
 .by-hand video.ground { object-fit: cover; object-position: 50% 0; }
 .by-hand :is(.rim, .skin, canvas.clasp, .glow) { display: none; } .by-hand :is(.card, .next-card, .gate)::before { content: none; }
-.by-hand .tag .front::after { background: linear-gradient(112deg, transparent 20%, rgb(255 255 255 / 0.20) 31%, rgb(255 255 255 / 0.05) 45%, transparent 46% 70%, rgb(255 255 255 / 0.12) 78%, transparent 90%); }          /* what the plastic reflects, standing still */
+.by-hand .tag :is(.front, .is-me)::after { background: linear-gradient(112deg, transparent 20%, rgb(255 255 255 / 0.20) 31%, rgb(255 255 255 / 0.05) 45%, transparent 46% 70%, rgb(255 255 255 / 0.12) 78%, transparent 90%); }          /* what the plastic reflects, standing still */
 .by-hand :is(.ask-fab, .toc-now) { background: color-mix(in srgb, var(--panel) 97%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media not all and (hover: hover) and (pointer: fine) { @view-transition { navigation: none; } }          /* the next page is fetched early and simply comes */
 @media (max-width: 860px) { :root { --sheet: 14px; } .open { --cover: max(100svh, 620px); } .p-about .open { --cover: max(100svh, 620px); } }
