@@ -17,21 +17,25 @@ const vec2 near[4] = vec2[4](vec2(1., 0.), vec2(-1., 0.), vec2(0., 1.), vec2(0.,
 float far(float d) { return lens.x * lens.y / (lens.y - d * (lens.y - lens.x)); }
 vec3 place(mat4 m) { vec4 q = m * vec4(p, 1.); return q.xyz / q.w * .5 + .5; }
 vec2 free(vec3 r, highp sampler2D depth, float same) {                           // same: it is looked at from the very direction of the picture, then whatever shows there is right
-  float z = far(r.z), a = far(textureLod(depth, r.xy, 0.).r), b = a, c = a; for (int k = 0; k < 4; k++) { float d = far(textureLod(depth, r.xy + near[k] * grain, 0.).r); b = min(b, d); c = max(c, d); }
-  float edge = 1. - smoothstep(slack.x, slack.y, z - c), sure = (1. - smoothstep(slack.x, slack.y, z - a)) * (1. - smoothstep(slack.y * 3., slack.y * 4.5, z - b)); return vec2(mix(sure, edge, same), edge);
+  float z = far(r.z), c = -1e9; ivec2 m = textureSize(depth, 0) - 1; vec2 g = r.xy * vec2(m + 1) - .5, f = fract(g); ivec2 i = ivec2(floor(g)); vec4 d;
+  for (int k = 0; k < 4; k++) { float v = far(texelFetch(depth, clamp(i + ivec2(k & 1, k >> 1), ivec2(0), m), 0).r); d[k] = v; c = max(c, v); }          // the four points round the place, each weighed by how near it is: what hides it ends softly, not in steps
+  vec4 w = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y), seen = 1. - smoothstep(slack.x, slack.y, z - d); float clear = 0.;
+  for (int k = 0; k < 4; k++) { float v = far(textureLod(depth, r.xy + near[k] * grain, 0.).r); c = max(c, v); clear += 1. - smoothstep(slack.y * 3., slack.y * 4.5, z - v); }
+  float edge = 1. - smoothstep(slack.x, slack.y, z - c), sure = dot(w, seen) * smoothstep(.45, 1., clear * .25); return vec2(mix(sure, edge, same), edge);
 }
 void add(inout Seen v, vec4 c, vec2 a) { v.sure += c * a.x; v.s += a.x; v.edge += c * a.y; v.e += a.y; }
 vec4 dim = vec4(0.); float t = 0.;
-void look(mat4 m, sampler2D skin, highp sampler2D depth, float w, float same, inout Seen v) { vec3 r = place(m); vec2 at = vec2(r.x, 1. - r.y); add(v, texture(skin, at, -.5), w * free(r, depth, same)); dim += textureLod(skin, at, 5.) * w; t += w; }
 void ask(mat4 m, sampler2D skin, highp sampler2D depth, float w, inout Seen v) { if (w < .001) return; vec3 r = place(m); add(v, textureLod(skin, vec2(r.x, 1. - r.y), 0.), w * free(r, depth, 0.)); }
 void main() {
-  Seen v = Seen(vec4(0.), vec4(0.), 0., 0.); look(from[0], skinA, depthA, share[0], same.x, v); look(from[1], skinB, depthB, share[1], same.y, v);
-  float clear = smoothstep(.0, .16, v.s); vec4 c = v.sure / max(v.s, .001);
+  vec3 ra = place(from[0]), rb = place(from[1]); vec2 pa = vec2(ra.x, 1. - ra.y), pb = vec2(rb.x, 1. - rb.y), a = free(ra, depthA, same.x), b2 = free(rb, depthB, same.y); vec4 ca = texture(skinA, pa, -.5), cb = texture(skinB, pb, -.5);
+  float wa = max(share[0], .02 * (1. - b2.x)), wb = max(share[1], .02 * (1. - a.x));                                     // what one of the two does not see is taken from the other, even if that one is much further off
+  Seen v = Seen((ca * a.x * wa + cb * b2.x * wb), (ca * a.y * wa + cb * b2.y * wb), a.x * wa + b2.x * wb, a.y * wa + b2.y * wb); dim = textureLod(skinA, pa, 5.) * share[0] + textureLod(skinB, pb, 5.) * share[1]; t = share[0] + share[1];
+  float clear = smoothstep(.0, .55, max(a.x, b2.x)), rim = smoothstep(.0, .55, max(a.y, b2.y)); vec4 c = v.sure / max(v.s, .0002);
   if (clear < .999) {
     Seen f = Seen(vec4(0.), vec4(0.), 0., 0.); ask(from[2], skinC, depthC, share[2], f); ask(from[3], skinD, depthD, share[3], f);
     if (f.s < .2) { ask(from[4], skinE, depthE, share[4], f); ask(from[5], skinF, depthF, share[5], f); }
     vec4 b = dim / max(t, .001) * .8;                                           // hidden in all of them: only its blurred colour is known
-    b = mix(b, f.edge / max(f.e, .001), smoothstep(.0, .10, f.e)); b = mix(b, v.edge / max(v.e, .001), smoothstep(.0, .10, v.e)); b = mix(b, f.sure / max(f.s, .001), smoothstep(.0, .12, f.s)); c = mix(b, c, clear);
+    b = mix(b, f.edge / max(f.e, .001), smoothstep(.0, .10, f.e)); b = mix(b, v.edge / max(v.e, .0002), rim); b = mix(b, f.sure / max(f.s, .001), smoothstep(.0, .12, f.s)); c = mix(b, c, clear);
   }
   color = c; if (color.a < .012) discard;
 }`;

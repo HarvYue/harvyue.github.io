@@ -422,7 +422,7 @@
     let pace = 0;          // how fast the hand moves it, degrees per second
     const wake = () => { if (frame || !thing || !seen || doc.hidden) return; if (performance.now() - last > 120) last = performance.now() - 16; frame = requestAnimationFrame(step); };
     const aim = () => {
-      const on = at && !held && !calm && !sliding; ty.to = on ? clamp((at.x - cx) / innerWidth, -0.5, 0.5) * 32 : 0; tx.to = on ? clamp((at.y - cy + scrollY) / innerHeight, -0.5, 0.5) * 9 * (1 - Math.abs(ty.to) / 26) : 0; wake();
+      const on = at && !held && !calm && !sliding; ty.to = on ? clamp((at.x - cx) / innerWidth, -0.5, 0.5) * 32 : 0; tx.to = on ? clamp((at.y - cy + scrollY) / innerHeight, -0.5, 0.5) * 6 * (1 - Math.abs(ty.to) / 26) : 0; wake();
     };
     const make = () => (making = making || import(plate.dataset.src).then((m) => m.solid(plate, JSON.parse(plate.dataset.set), box.clientWidth, () => { if (!frame) paint(); })).then((t) => {
       if (!t) throw new Error('solid');
