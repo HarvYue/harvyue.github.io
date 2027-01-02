@@ -564,7 +564,11 @@
     };
     doc.addEventListener('click', (e) => {
       const z = e.target.closest('.zoom'), p = e.target.closest('img[data-full]') || (z && $('img[data-full]:not([hidden]), .board-in', z.parentElement)) || (hand && !e.target.closest('a, button, .box, .nds') && e.target.closest('.board-in[data-zoom]'));
-      if (p && pics.includes(p)) open(p, z ? 0 : e.clientX, z ? 0 : e.clientY);
+      if (!p || !pics.includes(p)) return;
+      const part = hand && e.target.closest('.board-in summary');          // on a phone a part that opens is opened in the large view
+      if (part) e.preventDefault();
+      open(p, z ? 0 : e.clientX, z ? 0 : e.clientY);
+      if (part && $('details', paper)) $('details', paper).open = true;
     });
     close.addEventListener('click', shut);
     $$('[data-go]', box).forEach((b) => b.addEventListener('click', () => go(+b.dataset.go)));
@@ -572,7 +576,7 @@
     addEventListener('pointermove', (e) => { if (!drag) return; drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); if (big) view.scrollTo(drag.l - e.clientX + drag.x, drag.t - e.clientY + drag.y); });
     addEventListener('pointerup', () => { setTimeout(() => { drag = null; }, 0); });
     pic.addEventListener('dragstart', (e) => e.preventDefault());
-    view.addEventListener('click', (e) => { if (drag && drag.far > 5) return; if (img.contains(e.target)) closer(e.clientX, e.clientY); else shut(); });
+    view.addEventListener('click', (e) => { if ((drag && drag.far > 5) || e.target.closest('details')) return; if (img.contains(e.target)) closer(e.clientX, e.clientY); else shut(); });
     doc.addEventListener('keydown', (e) => {
       if (box.hidden) return;
       if (e.key === 'Escape') shut();

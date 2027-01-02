@@ -48,7 +48,7 @@ $$('[data-live="opens"]').forEach((box) => {
   const d = given(box), root = $('.nds', box), svg = $('.nd-a', root), dot = $('.run-dot', svg), steps = $$('[data-go]', box), says = $$('[data-say]', box), TIME = 720;
   const els = Object.fromEntries($$('[data-n]', root).map((e) => [e.dataset.n, e])), lines = Object.fromEntries($$('[data-a]', svg).map((g) => [g.dataset.a, g])), last = d.n[Object.keys(d.n)[0]].at.length - 1;
   const mix = (a, b, t) => a + (b - a) * t, layout = (i) => ({ g: d.aw[i], n: Object.fromEntries(Object.entries(d.n).map(([k, n]) => [k, [...n.at[i], n.o[i], n.fs[i]]])), a: Object.fromEntries(Object.entries(d.a).map(([k, a]) => [k, [a.o[i], ...a.p[i].flat()]])) });
-  let at = 0, now = layout(0), seen = false, move = 0, trip = 0, pause = 0, turn = 0;
+  let at = d.start || 0, now = layout(at), seen = false, move = 0, trip = 0, pause = 0, turn = 0;
 
   const draw = () => {
     const L = now.g * 4.44, B = now.g * 2.67; svg.style.setProperty('--aw', now.g.toFixed(2));          // the head of an arrow goes with its line
@@ -112,7 +112,7 @@ $$('[data-live="opens"]').forEach((box) => {
   root.addEventListener('click', (e) => { if (e.target.closest('.nd-files') && at === last) return; const sign = e.target.closest('[data-for]'), el = sign ? els[sign.dataset.for] : e.target.closest('[data-open]'); if (el) press_(el); });
   root.addEventListener('keydown', (e) => { const el = e.target.closest('[data-open]'); if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); press_(el); } if (e.key === 'Escape' && at) { go(at - 1); } });
   steps.forEach((b) => b.addEventListener('click', () => go(+b.dataset.go))); $$('.nd-more', box).forEach((b) => b.addEventListener('click', () => { go(+b.dataset.to); const on = says[+b.dataset.to]; if (on) $('.nd-more', on).focus({ preventScroll: true }); }));
-  root.dataset.at = 0; root.classList.add('nd-still'); draw(); Object.values(els).forEach((e) => { if (+e.dataset.open > 1) e.tabIndex = -1; });
+  root.dataset.at = at; root.classList.add('nd-still'); draw(); Object.values(els).forEach((e) => { const k = +e.dataset.open; if (k) { e.tabIndex = k <= at + 1 ? 0 : -1; e.setAttribute('aria-expanded', String(k <= at)); } });
   new IntersectionObserver(([e]) => { const on = e.isIntersecting; if (on === seen) return; seen = on; if (seen) run(); else { rest(); root.classList.remove('nd-live'); } }, { threshold: 0.35 }).observe(root);
 });
 
@@ -148,4 +148,53 @@ $$('[data-live="worth"]').forEach((box) => {
   svg.addEventListener('pointerleave', () => { over = 0; draw(); });
   svg.addEventListener('click', (e) => { set('k', spot(e)); draw(); });
   resized(svg.parentElement, (w) => { W = w; draw(); });
+});
+
+/* ---- 65 devices: a photo and its line through the four dimensions belong together (draw_exilo_map.py) */
+$$('[data-live="devices"]').forEach((box) => {
+  const root = $('.dm', box), table = $('.dm-gs', box), svg = $('.dm-c svg', box), name = $('.dm-name', box), say = $('.dm-say', box), still = say.innerHTML;
+  const photos = $$('.dm-d', box), heads = $$('.dm-n', box), X = svg.dataset.x.split(',').map(Number), W = svg.viewBox.baseVal.width, H = svg.viewBox.baseVal.height, lines = [];
+  $$('.dm-line', svg).forEach((g) => { lines[+g.dataset.d] = { g, y: g.dataset.y.split(',').map(Number) }; });
+  let now = '', moved = null, touch = false;
+  const rest = () => {
+    if (!now) return; now = ''; root.classList.remove('on', 'one'); root.classList.add('rest'); $$('.hit', root).forEach((e) => e.classList.remove('hit')); name.hidden = true; say.innerHTML = still;
+    if (moved) { moved.g.parentNode.insertBefore(moved.g, moved.next); moved = null; }
+  };
+  const light = (key, ids, title, more) => {
+    rest(); now = key; root.classList.remove('rest'); root.classList.add('on'); root.classList.toggle('one', ids.length === 1);
+    ids.forEach((i) => { photos[i].classList.add('hit'); if (lines[i]) lines[i].g.classList.add('hit'); });
+    const b = document.createElement('b'), i = document.createElement('i'); b.textContent = title; i.textContent = ` · ${more}`; say.replaceChildren(b, i);
+  };
+  const one = (i) => {
+    if (now === `d${i}`) return; const p = photos[i], l = lines[i]; light(`d${i}`, [i], p.dataset.t, p.getAttribute('aria-label').slice(p.dataset.t.length + 2).replace(', ', ' · ') + (l ? '' : ' · not rated')); if (!l) return;
+    moved = { g: l.g, next: l.g.nextSibling }; l.g.parentNode.append(l.g);          // above all others
+    /* its name to the right of a mark, above where the line goes down from there, below where it goes up: so it never lies on the line */
+    const falls = (k) => l.y[k + 1] >= l.y[k], k = [1, 0, 2].find((q) => l.y[q + 1] !== undefined && (falls(q) ? l.y[q] > 30 : l.y[q] < H - 30)) ?? 0;
+    const u = svg.getBoundingClientRect().width / W;
+    name.textContent = p.dataset.t; name.hidden = false; name.style.transform = `translate(${((X[k] + 8) * u).toFixed(1)}px, ${(l.y[k] * u).toFixed(1)}px) translateY(${falls(k) ? 'calc(-100% - 5px)' : '5px'})`;
+  };
+  const group = (h) => { const g = h.dataset.g; if (now === `g${g}`) return; light(`g${g}`, photos.map((p, i) => (p.closest('.dm-g').contains(h) ? i : -1)).filter((i) => i >= 0), h.dataset.t, `${h.dataset.k} devices`); h.classList.add('hit'); };
+  const show = (e) => { const p = e.target.closest('.dm-d'), h = e.target.closest('.dm-n'); if (p) one(+p.dataset.d); else if (h) group(h); };
+  /* the line nearest to the pointer. Between two axes a line runs as a soft step: the same step for all */
+  const near_ = (e) => {
+    const r = svg.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width * W, X[0], X[3]), y = (e.clientY - r.top) / r.height * H, k = x >= X[2] ? 2 : x >= X[1] ? 1 : 0, u = (x - X[k]) / (X[k + 1] - X[k]);
+    let t = u, best = -1, far = 13; for (let n = 0; n < 5; n++) t -= (1.5 * t - 1.5 * t * t + t ** 3 - u) / (1.5 - 3 * t + 3 * t * t); const s = t * t * (3 - 2 * t);
+    lines.forEach((l, i) => { if (l.y[k + 1] === undefined) return; const d = Math.abs(l.y[k] + (l.y[k + 1] - l.y[k]) * s - y); if (d < far) { far = d; best = i; } });
+    return best;
+  };
+  box.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; }, true);
+  table.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') show(e); }); table.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') rest(); });
+  svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { const i = near_(e); if (i < 0) rest(); else one(i); } }); svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') rest(); });
+  /* a finger: a tap lights, the same tap again or one beside it goes back to rest */
+  table.addEventListener('click', (e) => { if (!touch) return; const was = now; show(e); if (was && was === now) rest(); });
+  svg.addEventListener('click', (e) => { if (!touch) return; const was = now, i = near_(e); if (i < 0) rest(); else { one(i); if (was === now) rest(); } });
+  document.addEventListener('pointerdown', (e) => { if (now && !box.contains(e.target)) rest(); });
+  /* keys: one stop for each head and one for the photos, the arrows go from photo to photo */
+  root.addEventListener('focusin', (e) => { if (!e.target.matches(':focus-visible')) return; const p = e.target.closest('.dm-d'); if (p) photos.forEach((q) => { q.tabIndex = q === p ? 0 : -1; }); show(e); });
+  root.addEventListener('focusout', (e) => { if (!root.contains(e.relatedTarget)) rest(); });
+  root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') rest(); const p = e.target.closest('.dm-d'), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!p || !d) return; e.preventDefault();
+    const mid = (q) => { const r = q.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, [x, y] = mid(p); let to = null, far = 1e9;
+    photos.forEach((q) => { const [a, b] = mid(q), along = (a - x) * d[0] + (b - y) * d[1], off = Math.abs((a - x) * d[1]) + Math.abs((b - y) * d[0]); if (along > 4 && along + off * 4 < far) { far = along + off * 4; to = q; } }); if (to) to.focus();
+  });
 });
