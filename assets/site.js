@@ -393,39 +393,39 @@
   }
 
   /* ------------------------------------------------------------------------------------- a picture that is a solid thing (Frontier)
-     It turns towards the pointer as the badge does. deep.js draws it: round things are round, so the middle moves more than the edges, and the light travels along them.
+     It turns towards the pointer as the badge does. deep.js draws it from the real shapes of the product and from renders out of seven directions: a tube turns as a tube, and the light runs over it.
      With a mouse only. Everyone else keeps the flat picture, and so does everyone until the solid one is there. */
   if (mouse && !calm && !thrifty && 'IntersectionObserver' in window && window.OffscreenCanvas) $$('.deep').forEach((fig) => {
     const plate = $('.deep-c', fig), tx = { x: 0, v: 0, to: 0 }, ty = { x: 0, v: 0, to: 0 };
-    let frame = 0, last = 0, seen = false, thing = null, at = null, cx = 0, cy = 0, open = 1.9;
-    const spring = (s, h) => { s.v += ((s.to - s.x) * 46 - s.v * 12) * h; s.x += s.v * h; };
-    const paint = () => thing.draw(tx.x, ty.x, open, clamp(-ty.x / 6) * 0.8, clamp(ty.x / 6) * 0.8);
+    let frame = 0, last = 0, seen = false, thing = null, at = null, cx = 0, cy = 0, fresh = true;
+    const spring = (s, h) => { s.v += ((s.to - s.x) * 38 - s.v * 11) * h; s.x += s.v * h; };
+    const paint = () => thing.draw(tx.x, ty.x);
     const step = (now) => {
       frame = 0;
       let dt = Math.min(0.05, (now - last) / 1000 || 0.016);
       last = now;
-      open += (1 - open) * (1 - Math.exp(-dt * 2.6)); if (Math.abs(open - 1) < 0.0015) open = 1;          // when it is first seen its parts come together
       for (; dt > 0; dt -= 1 / 240) { const h = Math.min(dt, 1 / 240); spring(tx, h); spring(ty, h); }
-      const still = open === 1 && [tx, ty].every((s) => Math.abs(s.to - s.x) < 0.004 && Math.abs(s.v) < 0.012);
+      const still = [tx, ty].every((s) => Math.abs(s.to - s.x) < 0.004 && Math.abs(s.v) < 0.012);
       if (still) { tx.x = tx.to; ty.x = ty.to; tx.v = ty.v = 0; }
       paint();
       if (!still) wake();
     };
     const wake = () => { if (frame || !thing || !seen || doc.hidden) return; if (performance.now() - last > 120) last = performance.now() - 16; frame = requestAnimationFrame(step); };
-    const aim = () => { ty.to = at ? clamp((at.x - cx) / innerWidth, -0.5, 0.5) * 16 : 0; tx.to = at ? clamp((at.y - cy + scrollY) / innerHeight, -0.5, 0.5) * -10 : 0; wake(); };
+    const aim = () => { ty.to = at ? clamp((at.x - cx) / innerWidth, -0.5, 0.5) * 36 : 0; tx.to = at ? clamp((at.y - cy + scrollY) / innerHeight, -0.5, 0.5) * 13 * (1 - Math.abs(ty.to) / 26) : 0; wake(); };
     sized.push((y) => { const b = fig.getBoundingClientRect(); cx = b.left + b.width / 2; cy = b.top + y + b.height / 2; if (thing) { thing.fit(fig.clientWidth); paint(); } });
     addEventListener('pointermove', (e) => { at = { x: e.clientX, y: e.clientY }; if (seen) aim(); }, { passive: true });
     root.addEventListener('pointerleave', () => { at = null; aim(); });
     doc.addEventListener('visibilitychange', wake);
     tied.push(() => { if (seen && at) aim(); });
-    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) aim(); }, { rootMargin: '-8% 0px' }).observe(fig);
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) { fresh = false; aim(); } }, { rootMargin: '-12% 0px' }).observe(fig);
     const near = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       near.disconnect();
       opened(() => import(plate.dataset.src).then((m) => m.solid(plate, JSON.parse(plate.dataset.set), fig.clientWidth)).then((t) => {
         if (!t) return;
         plate.addEventListener('gone', () => { thing = null; fig.classList.remove('on'); });
-        thing = t; if (seen) open = 1; t.fit(fig.clientWidth); paint(); fig.classList.add('on'); measure(); aim();
+        thing = t; if (fresh) { ty.x = -19; tx.x = 4; }          // when it is first seen it turns to the front
+        t.fit(fig.clientWidth); paint(); fig.classList.add('on'); measure(); aim(); t.more(() => { if (thing) paint(); });
       }).catch(() => {}));
     }, { rootMargin: '90% 0px' });
     near.observe(fig);
